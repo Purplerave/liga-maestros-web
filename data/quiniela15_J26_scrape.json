@@ -1,0 +1,139 @@
+{
+  "boleto": {
+    "cierre": "sábado 5 de diciembre de 2026 a las 14:00",
+    "cierre_estimado": false,
+    "fecha": "2026-12-07",
+    "nombre": "SELAE 27",
+    "selae": 27
+  },
+  "cierre": "sábado 5 de diciembre de 2026 a las 14:00",
+  "fuente": "Horarios publicados para la Jornada 27 de SELAE; correspondencia interna de la Liga de Maestros J26 (SELAE 27). Fechas y horas verificadas el 04/12/2026.",
+  "jornada": 26,
+  "nota": "Jornada abierta. Líneas de los 5 + Gemini en data/predicciones_J26.json; boleto pendiente de validación (sábado 5/12 por la mañana).",
+  "partidos": [
+    {
+      "division": "primera",
+      "fecha": "2026-12-05",
+      "hora": "14:00",
+      "local": "Racing Santander",
+      "num": 1,
+      "visitante": "Deportivo"
+    },
+    {
+      "division": "primera",
+      "fecha": "2026-12-05",
+      "hora": "16:15",
+      "local": "Rayo Vallecano",
+      "num": 2,
+      "visitante": "Levante"
+    },
+    {
+      "division": "primera",
+      "fecha": "2026-12-05",
+      "hora": "18:30",
+      "local": "Villarreal",
+      "num": 3,
+      "visitante": "Real Sociedad"
+    },
+    {
+      "division": "primera",
+      "fecha": "2026-12-05",
+      "hora": "21:00",
+      "local": "Barcelona",
+      "num": 4,
+      "visitante": "Celta"
+    },
+    {
+      "division": "primera",
+      "fecha": "2026-12-06",
+      "hora": "14:00",
+      "local": "Osasuna",
+      "num": 5,
+      "visitante": "Elche"
+    },
+    {
+      "division": "primera",
+      "fecha": "2026-12-06",
+      "hora": "16:15",
+      "local": "Athletic Club",
+      "num": 6,
+      "visitante": "Real Madrid"
+    },
+    {
+      "division": "primera",
+      "fecha": "2026-12-06",
+      "hora": "18:30",
+      "local": "Getafe",
+      "num": 7,
+      "visitante": "Valencia"
+    },
+    {
+      "division": "primera",
+      "fecha": "2026-12-06",
+      "hora": "21:00",
+      "local": "Atlético Madrid",
+      "num": 8,
+      "visitante": "Betis"
+    },
+    {
+      "division": "segunda",
+      "fecha": "2026-12-07",
+      "hora": "16:15",
+      "local": "Burgos",
+      "num": 9,
+      "visitante": "Cádiz"
+    },
+    {
+      "division": "segunda",
+      "fecha": "2026-12-06",
+      "hora": "16:15",
+      "local": "Castellón",
+      "num": 10,
+      "visitante": "Almería"
+    },
+    {
+      "division": "segunda",
+      "fecha": "2026-12-06",
+      "hora": "18:30",
+      "local": "Ceuta",
+      "num": 11,
+      "visitante": "Albacete"
+    },
+    {
+      "division": "segunda",
+      "fecha": "2026-12-07",
+      "hora": "18:30",
+      "local": "Córdoba",
+      "num": 12,
+      "visitante": "Las Palmas"
+    },
+    {
+      "division": "segunda",
+      "fecha": "2026-12-05",
+      "hora": "16:15",
+      "local": "Sabadell",
+      "num": 13,
+      "visitante": "Eibar"
+    },
+    {
+      "division": "segunda",
+      "fecha": "2026-12-06",
+      "hora": "18:30",
+      "local": "Sporting Gijón",
+      "num": 14,
+      "visitante": "Granada"
+    },
+    {
+      "division": "primera",
+      "fecha": "2026-12-07",
+      "hora": "21:00",
+      "local": "Sevilla",
+      "num": 15,
+      "pleno_al_15": true,
+      "visitante": "Málaga"
+    }
+  ],
+  "scraped_at": "2026-12-04",
+  "source_url": "https://www.eduardolosilla.es/quiniela/ayudas/horarios",
+  "temporada": "2026-2027"
+}
