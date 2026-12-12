@@ -193,9 +193,7 @@ def _build_pena_consensus(conn, jornada, participant_contract):
         canonical_contest_id(uid) for uid in participant_contract.get("pena_ids", []) if canonical_contest_id(uid)
     }
 
-    has_votos = conn.execute(
-        "SELECT COUNT(*) AS c FROM votos_pena WHERE jornada = ?", (jornada,)
-    ).fetchone()
+    has_votos = conn.execute("SELECT COUNT(*) AS c FROM votos_pena WHERE jornada = ?", (jornada,)).fetchone()
     if not has_votos or not has_votos["c"]:
         preds = _load_predictions(conn, jornada)
         return _build_pena_consensus_from_preds(preds, participant_contract)

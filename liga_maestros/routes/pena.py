@@ -1,4 +1,4 @@
-﻿"""La Peña voting routes."""
+"""La Peña voting routes."""
 
 import logging
 from datetime import datetime
@@ -139,7 +139,9 @@ def consenso_pena_publico():
             max_v = max(c["1"], c["X"], c["2"])
             tied = [s for s in ("1", "X", "2") if c[s] == max_v]
             ganador = tied[0] if len(tied) == 1 else "-"
-            result.append({"id": pid, "p1": p1, "px": px, "p2": p2, "ganador": ganador, "total": total_voters, "votes": c})
+            result.append(
+                {"id": pid, "p1": p1, "px": px, "p2": p2, "ganador": ganador, "total": total_voters, "votes": c}
+            )
         pleno_counts = {}
         for r in rows:
             if int(r["partido_id"]) == 15:
