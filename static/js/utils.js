@@ -316,6 +316,17 @@ function fixtureScheduleParts(match) {
     return { day: parsed[1].trim(), time: parsed[2], label };
 }
 
+function renderFixtureSchedule(match) {
+    const parts = fixtureScheduleParts(match);
+    const day = parts.day
+        ? `<span class="fixture-schedule-day">${escapeHtml(parts.day)}</span>`
+        : "";
+    const time = parts.time
+        ? `<span class="fixture-schedule-time">${escapeHtml(parts.time)}</span>`
+        : `<span class="fixture-schedule-time">Horario pendiente</span>`;
+    return `<span class="fixture-schedule${parts.time ? "" : " is-pending"}">${day}${time}</span>`;
+}
+
 function hasUnconfirmedFixtureResult(match) {
     const display = String(match?.marcador || match?.score || "").toLowerCase();
     return display.includes("pendiente de resultado") && !scoreOnly(display);
