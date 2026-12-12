@@ -833,6 +833,14 @@ def ensure_jornada_17(conn):
     return updated + imported
 
 
+def ensure_jornada_29(conn):
+    updated = ensure_jornada_completa(conn, 29)
+    imported = _import_compact_prediction_tickets(conn, 29)
+    if updated or imported:
+        conn.commit()
+    return updated + imported
+
+
 def ensure_jornada_75(conn):
     ensure_jornada_completa(conn, 75, force=True)
     _import_jornada_resultados(conn, 75)
@@ -991,6 +999,7 @@ def run_startup_migrations():
             ensure_jornada_12(conn)
             ensure_jornada_16(conn)
             ensure_jornada_17(conn)
+            ensure_jornada_29(conn)
             # Red de seguridad: aplica los resultados oficiales de TODAS las
             # jornadas que tengan fichero (incluidas futuras J12+). Es
             # idempotente (solo rellena filas vacias/en juego, nunca reescribe

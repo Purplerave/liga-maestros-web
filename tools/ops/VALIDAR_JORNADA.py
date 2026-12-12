@@ -27,10 +27,10 @@ from liga_maestros.utils import load_team_logos
 
 VALID_SIGNS = {"1", "X", "2", "1X", "X2", "12"}
 
-# El partido 15 (pleno al 15) se firma como marcador exacto ("1-2", "0-0", ...),
-# no como signo 1X2: es la convención de todos los boletos J1-J9 y de las
-# columnas de la peña en data/predicciones_J*.json.
-PLENO_15_SCORE = re.compile(r"^\d{1,2}-\d{1,2}$")
+# El partido 15 (pleno al 15) se firma como marcador exacto ("1-2", "M-0", ...),
+# no como signo 1X2: es la convención de los boletos y de las columnas de la
+# peña en data/predicciones_J*.json.
+PLENO_15_SCORE = re.compile(r"^[0-9M]{1,2}-[0-9M]{1,2}$")
 
 
 def validar_jornada(jornada: int, strict: bool = False) -> bool:

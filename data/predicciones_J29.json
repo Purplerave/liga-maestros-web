@@ -1,0 +1,30 @@
+{
+  "mrpurple": {
+    "nombre": "Pablo",
+    "signos": ["2", "1", "2", "1", "1", "1", "1", "X", "2", "1", "2", "2", "1", "X", "M-0"]
+  },
+  "programa": {
+    "nombre": "Programa",
+    "signos": ["1", "1", "2", "1", "1", "2", "1", "2", "2", "1", "2", "2", "2", "1", "M-0"]
+  },
+  "tecnotron": {
+    "nombre": "Tecnotron",
+    "signos": ["2", "1", "2", "1", "1", "2", "1", "2", "X", "1", "2", "2", "2", "1", "M-0"]
+  },
+  "grok": {
+    "nombre": "Grok",
+    "signos": ["2", "1", "2", "1", "1", "2", "1", "2", "2", "1", "2", "2", "2", "1", "M-0"]
+  },
+  "sonia": {
+    "nombre": "Sonia",
+    "signos": ["2", "X", "2", "1", "1", "1", "1", "2", "X", "1", "2", "1", "X", "1", "M-0"]
+  },
+  "gemini": {
+    "nombre": "Gemini",
+    "signos": ["2", "1", "2", "1", "1", "2", "1", "2", "2", "1", "2", "2", "2", "1", "M-0"]
+  },
+  "created_at": "2026-12-12",
+  "fuente": "Boletos de la Jornada 29 (SELAE 30, cierre 12/12/2026 14:00) facilitados por Pablo. Signos y pleno literales, sin corregir ni completar a mano.",
+  "jornada": 29,
+  "temporada": "2026-2027"
+}
