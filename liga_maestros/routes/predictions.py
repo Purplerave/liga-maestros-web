@@ -11,7 +11,7 @@ from ..middleware.rate_limit import is_rate_limited
 from ..scoring import normalize_prediction_sign
 from ..services.highlightly import Q15_EXPECTED_MATCHES
 from ..services.jornada import resolve_active_jornada
-from ..services.teams import is_live_scored_status, is_scored_status
+from ..services.teams import is_ticket_closed_status
 from ..services.ticket import compute_ticket_close_info, madrid_now
 
 bp = Blueprint("predictions", __name__)
@@ -47,7 +47,7 @@ def _motivo_de_cierre(rows, close_at):
     """Mensaje de cierre si la jornada ya no admite cambios, o None si sigue abierta."""
     if close_at and madrid_now() >= close_at:
         return f"La quiniela ya esta cerrada: el cierre era el {close_at.strftime('%d/%m %H:%M')}."
-    if any(is_scored_status(row["status"]) or is_live_scored_status(row["status"]) for row in rows):
+    if any(is_ticket_closed_status(row["status"]) for row in rows):
         return "La quiniela ya esta cerrada: empezo el primer partido."
     return None
 
@@ -121,24 +121,29 @@ def save_predictions():
     conn = get_db()
     try:
         active_jornada = resolve_active_jornada(conn)
-        if active_jornada is None or int(active_jornada) != target_jornada:
-            return jsonify({"status": "error", "message": "Solo se puede guardar la jornada activa."}), 403
+        jornada_no_activa = active_jornada is None or int(active_jornada) != target_jornada
         rows = conn.execute(
             "SELECT partido_id, fecha, hora, status FROM resultados WHERE jornada = ? ORDER BY partido_id",
             (target_jornada,),
         ).fetchall()
-        ids = {int(row["partido_id"]) for row in rows}
-        if len(rows) != Q15_EXPECTED_MATCHES or ids != set(range(1, Q15_EXPECTED_MATCHES + 1)):
-            return jsonify({"status": "error", "message": "La jornada no tiene 15 partidos validos."}), 400
+        # La hora de cierre prevalece sobre el filtro de jornada activa para
+        # devolver al usuario el motivo real cuando intenta editar una jornada
+        # vencida (aunque otra ya sea la jornada activa).
         close_info = compute_ticket_close_info(rows, source=f"save_predictions_j{target_jornada}")
         close_at = close_info["close_at"]
-        # Comprobacion rapida antes de tomar el lock de escritura. NO es la que
-        # protege: entre aqui y el BEGIN otro guardado (o el collector) puede
-        # cerrar la jornada, asi que se repite dentro de la transaccion.
         motivo_cierre = _motivo_de_cierre(rows, close_at)
         if motivo_cierre:
             return jsonify({"status": "error", "message": motivo_cierre}), 403
 
+        if jornada_no_activa:
+            return jsonify({"status": "error", "message": "Solo se puede guardar la jornada activa."}), 403
+
+        ids = {int(row["partido_id"]) for row in rows}
+        if len(rows) != Q15_EXPECTED_MATCHES or ids != set(range(1, Q15_EXPECTED_MATCHES + 1)):
+            return jsonify({"status": "error", "message": "La jornada no tiene 15 partidos validos."}), 400
+        # Comprobacion rapida antes de tomar el lock de escritura. NO es la que
+        # protege: entre aqui y el BEGIN otro guardado (o el collector) puede
+        # cerrar la jornada, asi que se repite dentro de la transaccion.
         # Solo el admin puede escribir el id reservado mrpurple
         es_admin = bool(user.get("is_admin"))
         if str(uid).strip().lower() == MRPURPLE_PUBLIC_ID and not es_admin:

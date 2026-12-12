@@ -45,22 +45,27 @@ const VIEW_STYLES = {
     TICKET: [
         ["view-ticket-styles", versionedAsset("/static/css/pages/ticket.css", "ticket-8")],
         ["view-ticket-compact-styles", versionedAsset("/static/css/pages/ticket_compact.css", "ticket-compact-10")],
+        ["view-ticket-nasa-styles", versionedAsset("/static/css/pages/ticket_nasa.css", "ticket-nasa-1")],
         ["view-pleno-modal-styles", versionedAsset("/static/css/components/pleno_modal.css", "pleno-modal-2")],
+        ["view-command-panel-styles", versionedAsset("/static/css/pages/command_panel.css", "command-panel-1")],
     ],
 };
 
 const VIEW_SCRIPTS = {
     ALL: [
-        ["view-cover-script", versionedAsset("/static/js/pages/cover_page.js", "cover-page-89")],
+        ["view-cover-script", versionedAsset("/static/js/pages/cover_page.js", "cover-page-99")],
+        ["view-historial-script", versionedAsset("/static/js/pages/historial.js", "historial-3")],
         // El pleno de la columna «Tú» se elige con el mismo modal que usa el
         // boleto: la pagina unica lo pide al estar la jornada abierta.
-        ["view-pleno-modal-script", versionedAsset("/static/js/components/pleno_modal.js", "pleno-modal-4")],
+        ["view-pleno-modal-script", versionedAsset("/static/js/components/pleno_modal.js", "pleno-modal-6")],
     ],
     CONTEST: [["view-contest-script", versionedAsset("/static/js/contest.js", "contest-9")]],
     STANDINGS: [["view-standings-script", versionedAsset("/static/js/standings.js", "standings-6")]],
     TICKET: [
-        ["view-ticket-script", versionedAsset("/static/js/pages/ticket_page.js", "ticket-page-13")],
-        ["view-pleno-modal-script", versionedAsset("/static/js/components/pleno_modal.js", "pleno-modal-4")],
+        ["view-ticket-script", versionedAsset("/static/js/pages/ticket_page.js", "ticket-page-14")],
+        ["view-pena-vote-script", versionedAsset("/static/js/pages/pena_vote.js", "pena-vote-1")],
+        ["view-historial-script", versionedAsset("/static/js/pages/historial.js", "historial-3")],
+        ["view-pleno-modal-script", versionedAsset("/static/js/components/pleno_modal.js", "pleno-modal-6")],
     ],
 };
 
@@ -243,3 +248,4 @@ function getAvailableLeagueOptions() {
         .sort((a, b) => a.localeCompare(b))
         .map(key => [key, `${key.replaceAll("_", " ")} (${counts[key]})`]);
 }
+

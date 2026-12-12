@@ -1,7 +1,7 @@
-"""Vista simple por columnas de la portada (J17 «en simple»).
+"""Vista simple por columnas de la portada y clasificación de la competición.
 
-Una fila por casilla, solo las cinco columnas de participantes acordadas y
-aciertos/fallos ya decididos en el servidor. La regla de puntuacion vive
+Una fila por casilla, con la composición histórica o los participantes reales
+de la jornada abierta y aciertos/fallos decididos en el servidor. La regla de puntuacion vive
 UNA sola vez, en ``liga_maestros/scoring.py``: aqui se llama a
 ``score_prediction`` y el frontend solo pinta el resultado, para que un doble
 o el pleno no se puedan llegar a contar distinto en JS y en el ranking.
@@ -26,17 +26,29 @@ from ...services.teams import (
     signo_desde_goles,
 )
 
-# Orden cerrado de la portada J17. Las columnas se reservan aunque aún no
-# haya llegado una línea: pendiente se representa como «—», nunca se fabrica.
-BASE_COLUMNS = ("mrpurple", "programa", "tecnotron", "grok", "sonia")
+# La J17 es histórica: se conserva el elenco que jugó esa jornada. Desde la
+# J19, las personas conservan su propia identidad (MrPurple y Sonia) y el
+# Programa sigue siendo una columna separada. Las columnas sin línea real se
+# ocultan, salvo Programa, que permanece visible como referencia.
+HISTORICAL_COLUMNS = ("mrpurple", "programa", "tecnotron", "grok", "sonia")
+CURRENT_MASTER_COLUMNS = (
+    "mrpurple",
+    "sonia",
+    "programa",
+    "tecnotron",
+    "grok",
+    "gemini",
+    "chatgpt",
+    "copilot",
+    "meta_ai",
+)
 
 
-def load_ticket_metadata(jornada):
-    """Metadatos del boleto (SELAE, concurso, cierre) desde el scrape de la jornada.
+def _load_ticket_scrape(jornada):
+    """Registro versionado del boleto (fixture y metadatos) de una jornada.
 
-    Solo la J17 los trae verificados; el resto de jornadas devuelven ``{}`` y
-    la vista se limita a pintar el numero de jornada. Sin importe de bote en
-    ningun caso: si no esta confirmado, no se muestra.
+    La vista lee los metadatos versionados para cada jornada. Sin importe de
+    bote confirmado, no se muestra.
     """
     name = f"quiniela15_J{int(jornada)}_scrape.json"
     for base_dir in (getattr(config, "SEED_DATA_DIR", ""), getattr(config, "DATA_DIR", ""), config.BASE_DIR):
@@ -52,9 +64,14 @@ def load_ticket_metadata(jornada):
             continue
         if int(data.get("jornada") or 0) != int(jornada):
             continue
-        boleto = data.get("boleto")
-        return boleto if isinstance(boleto, dict) else {}
+        return data
     return {}
+
+
+def load_ticket_metadata(jornada):
+    data = _load_ticket_scrape(jornada)
+    boleto = data.get("boleto")
+    return boleto if isinstance(boleto, dict) else {}
 
 
 def _prediction_signs_by_column(conn, jornada):
@@ -77,12 +94,25 @@ def _prediction_signs_by_column(conn, jornada):
 
 
 def _column_ids(contract, signs, jornada, max_jornada, current_user_id=None):
-    """Devuelve solo las cinco columnas fijadas para la portada J17.
+    """Columnas históricas J17 o maestros reales de la liga pública desde J19."""
+    try:
+        jornada_num = int(jornada)
+    except (TypeError, ValueError):
+        jornada_num = 0
+    if jornada_num <= 18:
+        return list(HISTORICAL_COLUMNS)
 
-    Ni otras líneas guardadas ni ids ocultos u oficiales del contrato pueden
-    alterar el orden o colarse en esta tabla.
-    """
-    return list(BASE_COLUMNS)
+    def has_line(uid):
+        return any(str(sign or "").strip() not in ("", "-") for sign in signs.get(uid, []))
+
+    columns = []
+    for uid in CURRENT_MASTER_COLUMNS:
+        # La J18 europea se muestra explícitamente vacía para Programa.
+        if uid == "programa":
+            columns.append(uid)
+        elif has_line(uid):
+            columns.append(uid)
+    return columns
 
 
 def _when_label(match):
@@ -135,6 +165,10 @@ def build_simple_view_payload(conn, jornada, partidos, participant_contract, max
     current_uid = canonical_contest_id(current_user_id) if current_user_id else ""
     if current_uid and current_uid != "mrpurple" and current_uid in signs_by_column:
         signs_by_column["mrpurple"] = signs_by_column[current_uid]
+    jornada_num = int(jornada) if str(jornada).isdigit() else 0
+    programa_no_juega = jornada_num == 18
+    if programa_no_juega:
+        signs_by_column["programa"] = ["-"] * 15
     column_ids = _column_ids(contract, signs_by_column, jornada, max_jornada, current_user_id)
     yo = str(current_user_id or "").strip().lower()
 
@@ -144,10 +178,11 @@ def build_simple_view_payload(conn, jornada, partidos, participant_contract, max
         columns.append(
             {
                 "id": uid,
-                "name": names.get(uid) or public_contest_name(uid, {}),
+                "name": names.get(uid) or ("Meta AI" if uid == "meta_ai" else public_contest_name(uid, {})),
                 "es_pena": uid in {str(x).lower() for x in contract.get("pena_ids", [])},
                 "es_mia": bool(yo) and uid == "mrpurple",
                 "sin_linea": not any(str(s) not in ("", "-") for s in line),
+                "estado": "no-juega" if uid == "programa" and programa_no_juega else "",
             }
         )
 
@@ -228,7 +263,7 @@ def build_simple_view_payload(conn, jornada, partidos, participant_contract, max
 
 
 def build_simple_view_ranking(payload):
-    """Clasificación J17 de las cinco columnas, derivada de los hits ya puntuados.
+    """Clasificación de una jornada, derivada de los hits ya puntuados.
 
     No vuelve a evaluar signos: reutiliza el resultado de ``score_prediction``
     almacenado por ``build_simple_view_payload`` para que tabla y ranking nunca
@@ -261,3 +296,124 @@ def build_simple_view_ranking(payload):
             "jornada_final": total,
         }
     return ranking
+
+
+def build_competition_ranking(
+    conn,
+    current_jornada,
+    current_partidos,
+    current_payload,
+    participant_contract,
+    max_jornada,
+    jornadas_disponibles,
+    current_user_id=None,
+    team_logos=None,
+):
+    """Clasificación acumulada de la competición, desde la J17.
+
+    La portada empieza en J17 y suma TODAS las jornadas con boleto SELAE y
+    fixture completo hasta la actual. J18 se omite automáticamente porque no
+    tiene scrape/quiniela, J23 porque no se jugó, y la jornada en juego
+    aporta 0 hasta que sus partidos se resuelvan. Quien no tiene línea en una
+    jornada no suma por ella (su columna se muestra pendiente).
+
+    Antes esta función se llamaba ``build_two_round_competition_ranking`` y
+    se quedaba solo con las dos jornadas más recientes
+    (``sorted(...)[:2]``): la portada mostraba únicamente la última jornada
+    cerrada y la clasificación acumulada salía mal.
+    """
+    from .matches import build_jornada_matches
+
+    try:
+        current_num = int(current_jornada)
+    except (TypeError, ValueError):
+        return {"jornadas": [], "rows": []}
+
+    rounds = []
+    for value in jornadas_disponibles or []:
+        try:
+            number = int(value)
+        except (TypeError, ValueError):
+            continue
+        if 17 <= number <= current_num:
+            scrape = _load_ticket_scrape(number)
+            if len(scrape.get("partidos") or []) == 15:
+                rounds.append(number)
+    if current_num >= 17 and current_num not in rounds:
+        scrape = _load_ticket_scrape(current_num)
+        if len(scrape.get("partidos") or []) == 15:
+            rounds.append(current_num)
+    rounds = sorted(set(rounds), reverse=True)
+
+    participants = {}
+    for number in reversed(rounds):
+        if number == current_num:
+            payload = current_payload
+        else:
+            matches = build_jornada_matches(conn, str(number), team_logos or {})
+            if len(matches) != 15:
+                continue
+            payload = build_simple_view_payload(
+                conn,
+                str(number),
+                matches,
+                participant_contract,
+                max_jornada=max_jornada,
+                current_user_id=current_user_id,
+            )
+
+        scores = build_simple_view_ranking(payload)
+        for column in payload.get("columns", []):
+            uid = str(column.get("id") or "").strip().lower()
+            if not uid or column.get("sin_linea"):
+                continue
+            participant = participants.setdefault(
+                uid,
+                {
+                    "id": uid,
+                    "name": column.get("name") or public_contest_name(uid, {}),
+                    "total": 0,
+                    "por_jornada": {},
+                },
+            )
+            score = int((scores.get(uid) or {}).get("total") or 0)
+            participant["por_jornada"][str(number)] = score
+            participant["total"] += score
+
+    rows = sorted(participants.values(), key=lambda row: (-row["total"], row["name"].casefold()))
+    return {"jornadas": rounds, "rows": rows}
+
+
+def add_competition_roster_columns(payload, competition_ranking, current_user_id=None):
+    """Keep the new-competition roster visible even before this week's pick is saved."""
+    payload = payload or {}
+    existing = {str(column.get("id") or "").lower() for column in payload.get("columns", [])}
+    additions = []
+    for participant in (competition_ranking or {}).get("rows", []):
+        uid = str(participant.get("id") or "").strip().lower()
+        if not uid or uid in existing:
+            continue
+        additions.append(
+            {
+                "id": uid,
+                "name": participant.get("name") or public_contest_name(uid, {}),
+                "es_pena": False,
+                "es_mia": uid == str(current_user_id or "").strip().lower(),
+                "sin_linea": True,
+                "estado": "",
+            }
+        )
+        payload.setdefault("totals", {})[uid] = {"aciertos": 0, "jugados": 0}
+        payload.setdefault("pleno", {})[uid] = {"acierto": None}
+        for row in payload.get("rows", []):
+            row.setdefault("picks", {})[uid] = {"signo": "-", "dobles": False, "hit": None}
+
+    order = {uid: index for index, uid in enumerate(CURRENT_MASTER_COLUMNS)}
+    payload["columns"] = sorted(
+        [*payload.get("columns", []), *additions],
+        key=lambda column: (
+            order.get(str(column.get("id") or "").lower(), len(order)),
+            str(column.get("name") or "").casefold(),
+        ),
+    )
+    return payload

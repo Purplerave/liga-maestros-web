@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="La Quiniela de Liga de Maestros en una sola página: resultados en directo, aciertos y fallos por casilla, columna de cada participante y clasificación. Boleto SELAE 18." />
-    <meta name="theme-color" content="#FFF7EC" />
+    <meta name="theme-color" content="#03070D" />
     <title>La Quiniela — Liga de Maestros en una sola página</title>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Liga de Maestros" />
@@ -47,44 +47,44 @@
     {# Frente 2: las fuentes de Google NO bloquean el primer pintado. Van como
        `preload` y `late_assets.js` las promociona a hoja de estilo cuando el
        HTML ya esta parseado. Sin JS las sirve el <noscript> de abajo. #}
-    <link rel="preload" as="style" id="lm-webfonts" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+    <link rel="preload" as="style" id="lm-webfonts" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Outfit:wght@400;500;600;700;800&family=Rajdhani:wght@500;600;700&display=swap">
     {# La precarga y la hoja de estilo deben compartir version: con `v` distinto
        el navegador descargaba tokens.css dos veces. #}
-    <link rel="preload" as="style" href="{{ url_for('main.static_files', filename='css/base/tokens.css', v=assets_v ~ '-tokens-3') }}">
-    <style>@layer tokens, base, badges, theme, typewriter, surfaces, hero, typography, layout, interactions, unification, pages, animations, overlays, utilities, responsive, future, onboarding, kawaii;</style>
-    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/base/tokens.css', v=assets_v ~ '-tokens-4') }}">
+    <link rel="preload" as="style" href="{{ url_for('main.static_files', filename='css/base/tokens.css', v=assets_v ~ '-tokens-5') }}">
+    <style>@layer tokens, base, badges, theme, typewriter, surfaces, hero, typography, layout, interactions, unification, pages, animations, overlays, utilities, responsive, future, onboarding, kawaii, command-panel;</style>
+    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/base/tokens.css', v=assets_v ~ '-tokens-5') }}">
     <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/layout/app_shell.css', v=assets_v ~ '-shell-3') }}">
-    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/components/team_badges.css', v=assets_v ~ '-badges-1') }}">
-    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/themes/newspaper/shell.css', v=assets_v ~ '-newspaper-split-1') }}">
-    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/themes/newspaper/page_foundations.css', v=assets_v ~ '-newspaper-split-1') }}">
-    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/themes/newspaper/components.css', v=assets_v ~ '-newspaper-split-1') }}">
-    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/themes/newspaper/ticket_readability.css', v=assets_v ~ '-ticket-read-2') }}">
-    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/themes/newspaper/masthead.css', v=assets_v ~ '-newspaper-split-1') }}">
-    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/themes/newspaper/ticket_compact.css', v=assets_v ~ '-ticket-mobile-cards-7') }}">
+    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/components/team_badges.css', v=assets_v ~ '-badges-2') }}">
+    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/themes/newspaper/shell.css', v=assets_v ~ '-newspaper-split-2') }}">
+    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/themes/newspaper/page_foundations.css', v=assets_v ~ '-newspaper-split-2') }}">
+    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/themes/newspaper/components.css', v=assets_v ~ '-newspaper-split-2') }}">
+    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/themes/newspaper/ticket_readability.css', v=assets_v ~ '-ticket-read-3') }}">
+    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/themes/newspaper/masthead.css', v=assets_v ~ '-newspaper-split-2') }}">
+    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/themes/newspaper/ticket_compact.css', v=assets_v ~ '-ticket-mobile-cards-8') }}">
     <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/typewriter_system.css', v=assets_v ~ '-typewriter-7') }}">
     <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/components/surface_shape.css', v=assets_v ~ '-surface-shape-1') }}">
-    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/base/typography.css', v=assets_v ~ '-typography-2') }}">
-    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/layout/stable_masthead.css', v=assets_v ~ '-masthead-5') }}">
+    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/base/typography.css', v=assets_v ~ '-typography-3') }}">
+    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/layout/stable_masthead.css', v=assets_v ~ '-masthead-6') }}">
     <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/components/interactions.css', v=assets_v ~ '-interactions-1') }}">
-    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/visual_unification.css', v=assets_v ~ '-unify-3') }}">
-    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/themes/newspaper/animations.css', v=assets_v ~ '-animations-3') }}">
+    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/visual_unification.css', v=assets_v ~ '-unify-4') }}">
+    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/themes/newspaper/animations.css', v=assets_v ~ '-animations-4') }}">
     <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/components/command_palette.css', v=assets_v ~ '-cmdk-1') }}">
     <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/components/ux_signals.css', v=assets_v ~ '-ux-signals-2') }}">
-    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/components/match_cards.css', v=assets_v ~ '-match-cards-2') }}">
-    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/mobile_responsive.css', v=assets_v ~ '-mobile-2') }}">
+    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/components/match_cards.css', v=assets_v ~ '-match-cards-3') }}">
+    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/mobile_responsive.css', v=assets_v ~ '-mobile-3') }}">
     {# onboarding.css y components/post_jornada.css salen del camino critico:
        los carga late_assets.js cuando el hilo principal esta libre. #}
     <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/visual_enhancements.css', v=assets_v ~ '-visual-1') }}">
-    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/mobile_v2.css', v=assets_v ~ '-mobile-v2-7') }}">
-    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/command_center.css', v=assets_v ~ '-command-center-mobile-8') }}">
+    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/mobile_v2.css', v=assets_v ~ '-mobile-v2-8') }}">
+    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/command_center.css', v=assets_v ~ '-command-center-mobile-9') }}">
     <link rel="preload" as="style" id="future-styles" href="{{ url_for('main.static_files', filename='css/themes/future.css', v=assets_v ~ '-future-1') }}">
     {# La pagina unica kawaii: su capa cierra la cadena de @layer y pisa los
        estilos del antiguo periodico y de la portada, sin ningun !important.
        Sustituye a cover_hero.css en el camino critico (25 hojas, presupuesto
        de test_portada_critical_path); cover_hero.css sigue existiendo para los
        tests que bloquean sus reglas. #}
-    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/kawaii.css', v=assets_v ~ '-kawaii-8') }}">
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap"></noscript>
+    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/kawaii.css', v=assets_v ~ '-kawaii-20') }}">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Outfit:wght@400;500;600;700;800&family=Rajdhani:wght@500;600;700&display=swap"></noscript>
 </head>
 <body class="newspaper-ui quiniela-focus newspaper-cover-active" data-jornada="{{ jornada }}" data-assets-v="{{ assets_v }}">
     <a href="#matches-body" class="skip-link">Saltar al contenido principal</a>
@@ -105,21 +105,23 @@
             </picture>
         </section>
 
-<header class="topbar-shell">
+        <header class="topbar-shell">
             <div class="topbar-context">
                 <div id="topbar-kicker" class="topbar-kicker">Jornada &middot; La Pe&ntilde;a vs Maestros IA</div>
-                <div id="topbar-title" class="topbar-title">Liga de Maestros: Humanos vs IA</div>
+                <div id="topbar-title" class="topbar-title"><span class="topbar-logo-badge">LM<i>SYS</i></span> Liga de Maestros</div>
             </div>
 
-            <!-- Marcador del duelo: Maestros X — Y Peña, en vivo -->
-            <div id="duelo-scorebar" class="duelo-scorebar" aria-live="polite">
+            <!-- Marcador del duelo: segunda celda del grid de la topbar.
+                 Se repinta desde duelo.js con cada payload. El contador de
+                 segundos no es una region viva: aria-live aqui seria ruido. -->
+            <div id="duelo-scorebar" class="duelo-scorebar" role="group" aria-label="Marcador del duelo">
                 <div class="duelo-side duelomaestros-side">
                     <span class="duelo-label">MAESTROS</span>
                     <b id="duelo-maestros" class="duelo-score">0</b>
                 </div>
                 <div class="duelo-center">
                     <span class="duelo-vs">VS</span>
-                    <span id="duelo-countdown" class="duelo-countdown">—</span>
+                    <span id="duelo-countdown" class="duelo-countdown">&mdash;</span>
                 </div>
                 <div class="duelo-side duelopena-side">
                     <span class="duelo-label">PE&Ntilde;A</span>
@@ -147,13 +149,12 @@
                     <span class="cmdk-trigger-label">Buscar</span>
                     <kbd class="cmdk-kbd">⌘K</kbd>
                 </button>
-                <button id="refresh-btn" class="icon-btn" type="button" title="Actualizard (R)" aria-label="Actualizard">↻</button>
+                <button id="refresh-btn" class="icon-btn" type="button" title="Actualizar (R)" aria-label="Actualizar">↻</button>
                 <button id="save-quiniela-btn" class="primary-btn" type="button">Guardar quiniela</button>
                 <button id="share-ticket-btn" class="primary-btn" data-analytics="share_click" data-analytics-label="ticket" type="button" aria-label="Compartir quiniela" title="Compartir quiniela">Compartir</button>
             </div>
 
         </header>
-
         <nav class="newspaper-page-nav" aria-label="Navegaci&oacute;n principal">
             <button class="active" type="button" data-page-action="ALL"><i class="nav-ico" aria-hidden="true">🐾</i><span>La quiniela</span></button>
         </nav>
@@ -166,12 +167,37 @@
             </div>
         </section>
 
+        <!-- Formulario de voto de La Peña (14 signos + pleno). Se renderiza y gestiona
+             desde static/js/pages/pena_vote.js, cargado bajo demanda en la vista TICKET. -->
+        <section id="pena-vote" class="pena-vote-section" aria-label="Voto de La Peña">
+            <div class="pena-vote-wrap">
+                <div id="pena-vote-header" class="pena-vote-header"></div>
+                <div id="pena-vote-form" class="pena-vote-form"></div>
+                <div id="pena-vote-footer" class="pena-vote-footer"></div>
+            </div>
+        </section>
+
         <main class="main-arena">
             <!-- Sin aria-live: es un contenedor de vista que se repinta entero
                  en cada refresh, y el lector de pantalla volvia a anunciar la
                  portada completa. Lo que si interesa anunciar es el contador de
                  picks (#picks-done), que ya tiene su propia region. -->
-            <section id="matches-body" class="arena-content"></section>
+            {# Esqueleto de carga desde el propio HTML: mientras el servidor
+               arranca (o el collector hace su primera pasada) la primera
+               pantalla era un hueco vacio con un texto de "reintentando".
+               Pintado aqui no depende de ningun script ni de ninguna API.
+               `renderArena()` lo sustituye en cuanto hay datos. #}
+            <section id="matches-body" class="arena-content">
+                <div class="arena-skeleton" aria-hidden="true">
+                    <div class="skeleton skeleton-heading arena-skeleton-line" style="width: 38%"></div>
+                    <div class="skeleton skeleton-text arena-skeleton-line" style="width: 66%"></div>
+                    <div class="arena-skeleton-grid">
+                        <div class="skeleton skeleton-card arena-skeleton-card"></div>
+                        <div class="skeleton skeleton-card arena-skeleton-card"></div>
+                    </div>
+                </div>
+                <p class="arena-skeleton-status" role="status">Cargando la quiniela&hellip;</p>
+            </section>
         </main>
         <nav class="site-legal-links" aria-label="Informaci&oacute;n legal">
             <a href="/ayuda">Ayuda</a>
@@ -202,22 +228,23 @@
         </div>
     </div>
     <div id="toast-container"></div>
-    <script defer src="{{ url_for('main.static_files', filename='js/utils.js', v=assets_v ~ '-utils-11') }}"></script>
+    <script defer src="{{ url_for('main.static_files', filename='js/utils.js', v=assets_v ~ '-utils-12') }}"></script>
     <script defer src="{{ url_for('main.static_files', filename='js/core/scroll_lock.js', v=assets_v ~ '-scroll-lock-1') }}"></script>
-    <script defer src="{{ url_for('main.static_files', filename='js/state.js', v=assets_v ~ '-state-13') }}"></script>
+    <script defer src="{{ url_for('main.static_files', filename='js/state.js', v=assets_v ~ '-state-14') }}"></script>
     <script defer src="{{ url_for('main.static_files', filename='js/logos.js', v=assets_v ~ '-logos-1') }}"></script>
-    <script defer src="{{ url_for('main.static_files', filename='js/navigation.js', v=assets_v ~ '-navigation-19') }}"></script>
+    <script defer src="{{ url_for('main.static_files', filename='js/navigation.js', v=assets_v ~ '-navigation-23') }}"></script>
     <script defer src="{{ url_for('main.static_files', filename='js/live.js', v=assets_v ~ '-live-3') }}"></script>
-    <script defer src="{{ url_for('main.static_files', filename='js/arena.js', v=assets_v ~ '-arena-15') }}"></script>
-    <script defer src="{{ url_for('main.static_files', filename='js/events.js', v=assets_v ~ '-events-20') }}"></script>
-    <script defer src="{{ url_for('main.static_files', filename='js/quantum_final.js', v=assets_v ~ '-ui-quiniela-47') }}"></script>
+    <script defer src="{{ url_for('main.static_files', filename='js/arena.js', v=assets_v ~ '-arena-18') }}"></script>
+    <script defer src="{{ url_for('main.static_files', filename='js/events.js', v=assets_v ~ '-events-24') }}"></script>
+    <script defer src="{{ url_for('main.static_files', filename='js/quantum_final.js', v=assets_v ~ '-ui-quiniela-51') }}"></script>
     <script defer src="{{ url_for('main.static_files', filename='js/pages/duelo.js', v=assets_v ~ '-duelo-1') }}"></script>
     {# Frente 2: analytics, confeti, imagen del boleto, sonidos, paleta de
        comandos, señales UX, post-jornada, onboarding y service worker NO van
        en el camino critico. Los carga late_assets.js en cuanto el hilo
        principal esta libre o el usuario interactua, y avisa con
        `liga:late-ready`. #}
-    <script defer src="{{ url_for('main.static_files', filename='js/late_assets.js', v=assets_v ~ '-late-assets-1') }}"
+    <script defer src="{{ url_for('main.static_files', filename='js/late_assets.js', v=assets_v ~ '-late-assets-2') }}"
             data-sw-url="{{ url_for('main.static_files', filename='sw.js', v=assets_v) }}"></script>
 </body>
 </html>
+

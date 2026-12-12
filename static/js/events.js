@@ -82,6 +82,13 @@ function bindLivePanelFold() {
     document.addEventListener("toggle", event => {
         const fold = event.target;
         if (!fold || !fold.classList || !fold.classList.contains("lm-live-fold")) return;
+        // La portada ya nace abierta: el navegador emite un toggle por ese
+        // atributo inicial, pero no es una preferencia elegida por el usuario.
+        // Solo la portada marca ese primer evento; el boleto no cambia.
+        if (fold.dataset.initialOpen === "1") {
+            delete fold.dataset.initialOpen;
+            if (fold.open) return;
+        }
         if (typeof rememberLivePanelOpen === "function") rememberLivePanelOpen(Boolean(fold.open));
     }, true);
 }
@@ -379,7 +386,10 @@ async function refreshLiveSnapshot() {
             cache: "no-store",
             headers
         });
-        if (response.status === 304) return true;
+        if (response.status === 304) {
+            if (typeof refreshCoverLiveEvents === "function") refreshCoverLiveEvents();
+            return true;
+        }
         if (!response.ok) return false;
         const freshData = await response.json();
         liveSnapshotEtag = response.headers.get("ETag") || null;
@@ -416,6 +426,7 @@ async function refreshLiveSnapshot() {
         logoAliasIndex = null;
         logoCache.clear();
         if (!changed && !lockChanged) {
+            if (typeof refreshCoverLiveEvents === "function") refreshCoverLiveEvents();
             if (freshData.slim) {
                 // Sin novedades no se repinta nada; lo pesado se resincroniza
                 // cada varios polls para que el consenso no se quede atras.
@@ -449,6 +460,7 @@ async function refreshLiveSnapshot() {
         const pageY = window.scrollY;
         const tableScroll = qs("matches-body")?.querySelector(".arena-table-wrap")?.scrollLeft || 0;
         hydrateHero();
+        if (typeof hydrateDuelo === "function") hydrateDuelo();
         renderArena();
         window.scrollTo(pageX, pageY);
         const nextTable = qs("matches-body")?.querySelector(".arena-table-wrap");
@@ -479,20 +491,77 @@ function initShellExtras() {
 }
 document.addEventListener("liga:late-ready", () => initShellExtras());
 
+let initialLoadSettled = false;
+let pwaResumeRefreshPending = false;
+let lastForegroundRefreshAt = 0;
+let lastServiceWorkerCheckAt = 0;
+const PWA_RESUME_REFRESH_DEDUPE_MS = 4000;
+const PWA_SW_UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+
+function checkPwaServiceWorkerUpdate() {
+    if (!("serviceWorker" in navigator)) return;
+    const now = Date.now();
+    if (now - lastServiceWorkerCheckAt < PWA_SW_UPDATE_CHECK_INTERVAL_MS) return;
+    lastServiceWorkerCheckAt = now;
+    navigator.serviceWorker.getRegistration()
+        .then(registration => registration?.update())
+        .catch(() => {});
+}
+
+function refreshAfterPwaResume() {
+    if (document.hidden || navigator.onLine === false) return;
+    // The app may be backgrounded/resumed before its very first fetch settles.
+    // Defer one revalidation until that request finishes rather than losing the
+    // resume signal and leaving the just-opened PWA with an old snapshot.
+    if (!initialLoadSettled) {
+        pwaResumeRefreshPending = true;
+        return;
+    }
+    const now = Date.now();
+    // pageshow + visibilitychange can both fire during one app resume.
+    if (now - lastForegroundRefreshAt < PWA_RESUME_REFRESH_DEDUPE_MS) return;
+    lastForegroundRefreshAt = now;
+    // `auto` keeps unsaved local ticket edits and the user's scroll position.
+    refreshData({ auto: true }).catch(error => console.warn("No se pudo actualizar al volver a la app", error));
+    checkPwaServiceWorkerUpdate();
+}
+
+function handlePwaVisibilityChange() {
+    if (document.hidden) {
+        stopLiveUpdates();
+        return;
+    }
+    refreshAfterPwaResume();
+    startLiveUpdates();
+}
+
+if (typeof window.addEventListener === "function") {
+    window.addEventListener("pageshow", event => {
+        // A page restored from BFCache does not rerun DOMContentLoaded.
+        if (event.persisted) refreshAfterPwaResume();
+    });
+    window.addEventListener("online", () => refreshAfterPwaResume());
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
     bindEvents();
     initMicroInteractions();
     initShellExtras();
+    // Attach before the initial request: a PWA can be backgrounded while its
+    // first response is still pending.
+    document.addEventListener("visibilitychange", handlePwaVisibilityChange);
+    // La portada se pinta con la carga completa (es la que trae `simple_view`,
+    // predicciones y clasificacion). Mientras llega se ve el esqueleto del
+    // HTML; la peticion tiene tope de espera y reintentos propios, y el
+    // backend ya no contesta 503 mientras el collector arranca.
     await refreshData();
+    initialLoadSettled = true;
+    if (pwaResumeRefreshPending) {
+        pwaResumeRefreshPending = false;
+        if (state.data) refreshAfterPwaResume();
+    }
     startLiveUpdates();
     showWelcomeOnboarding();
-    document.addEventListener("visibilitychange", () => {
-        if (document.hidden) {
-            stopLiveUpdates();
-        } else {
-            startLiveUpdates();
-        }
-    });
 });
 
 let liveSSE = null;
@@ -597,6 +666,7 @@ function startLiveSSE(jornada) {
                     if (state.currentFilter === "LIVE" && patchLiveArena()) return;
                     if (state.currentFilter === "TICKET" && patchTicketArena()) return;
                     hydrateHero();
+                    if (typeof hydrateDuelo === "function") hydrateDuelo();
                     renderArena();
                     loadPorra();
                 }

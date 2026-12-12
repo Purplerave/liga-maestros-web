@@ -833,6 +833,117 @@ def ensure_jornada_17(conn):
     return updated + imported
 
 
+def ensure_jornada_19(conn):
+    """Publica la J19 interna con el boleto SELAE 20.
+
+    La J18 interna corresponde al boleto europeo SELAE 19 y permanece vacía
+    en la vista de la liga. La J19 vuelve al calendario de liga y se alimenta
+    del fixture versionado; los boletos personales solo se importan cuando
+    llegan desde la app o desde un seed completo.
+    """
+    updated = ensure_jornada_completa(conn, 19)
+    imported = _import_compact_prediction_tickets(conn, 19)
+    _import_jornada_resultados(conn, 19)
+    if updated or imported:
+        conn.commit()
+    return updated + imported
+
+
+def ensure_jornada_20(conn):
+    """Publica la J20 interna con el boleto SELAE 21 (fin de semana 14-16/11/2026).
+
+    Sigue el patron de ensure_jornada_19: fixture versionado en
+    data/quiniela15_J20_scrape.json + data/horarios_J20.json y boletos de los
+    5 + Gemini (invitado) en data/predicciones_J20.json. Las casillas 10 (Belgica-Italia) y 15
+    (Espana-Inglaterra, pleno al 15) son de selecciones y usan division
+    "internacional", como los plenos de selecciones de la J9 y la J11.
+    El pleno de MrPurple es 3-1, su prediccion real: el 2-1 del boleto
+    apostado en La Barca de Oro fue solo el pleno unico que admite esa web,
+    no su linea.
+    """
+    updated = ensure_jornada_completa(conn, 20)
+    imported = _import_compact_prediction_tickets(conn, 20)
+    _import_jornada_resultados(conn, 20)
+    if updated or imported:
+        conn.commit()
+    return updated + imported
+
+
+def ensure_jornada_21(conn):
+    """Publica la J21 interna con el boleto SELAE 22 (17-19/11/2026).
+
+    Jornada de entre semana: seis partidos internacionales (casillas 1-6), ocho
+    de Liga F (7-14) y el pleno al 15 Dinamarca-Noruega. Se alimenta del fixture
+    versionado data/quiniela15_J21_scrape.json + data/horarios_J21.json y queda
+    abierta, sin boletos personales, hasta que los jugadores envien sus lineas
+    (data/predicciones_J21.json), igual que la J18.
+    """
+    updated = ensure_jornada_completa(conn, 21)
+    imported = _import_compact_prediction_tickets(conn, 21)
+    _import_jornada_resultados(conn, 21)
+    if updated or imported:
+        conn.commit()
+    return updated + imported
+
+
+def ensure_jornada_22(conn):
+    """Publica la J22 interna con el boleto SELAE 23 (21-22/11/2026).
+
+    Fin de semana de liga: siete partidos de Primera (casillas 1-7), tres de
+    Segunda (8-10), cuatro de Liga F (11-14) y el pleno al 15 Sevilla-Betis.
+    Se alimenta del fixture versionado data/quiniela15_J22_scrape.json +
+    data/horarios_J22.json y de las lineas de los 5 + Gemini (invitado) en
+    data/predicciones_J22.json. El pleno del boleto unificado es 1-1
+    (mayoria: cinco de seis lineas; solo Sonia lleva 1-2 en su linea).
+    """
+    updated = ensure_jornada_completa(conn, 22)
+    imported = _import_compact_prediction_tickets(conn, 22)
+    _import_jornada_resultados(conn, 22)
+    if updated or imported:
+        conn.commit()
+    return updated + imported
+
+def ensure_jornada_24(conn):
+    """Publica la J24 interna con el boleto SELAE 25 (28-30/11/2026).
+
+    Fin de semana de liga: ocho partidos de Primera (casillas 1-8), seis de
+    Segunda (9-14) y el pleno al 15 Espanyol-Getafe. Se alimenta del fixture
+    versionado data/quiniela15_J24_scrape.json + data/horarios_J24.json y de
+    las lineas de Programa, Gemini, MrPurple, Tecnotron y Grok en
+    data/predicciones_J24.json. Sonia no manda linea, asi que no hay fila
+    para ella: su columna se muestra pendiente. El pleno del boleto
+    unificado es 1-0 (mayoria: cuatro de cinco lineas; solo Programa
+    lleva 1-1).
+    """
+    updated = ensure_jornada_completa(conn, 24)
+    imported = _import_compact_prediction_tickets(conn, 24)
+    _import_jornada_resultados(conn, 24)
+    if updated or imported:
+        conn.commit()
+    return updated + imported
+
+
+def ensure_jornada_26(conn):
+    """Publica la J26 interna con el boleto SELAE 27 (5-7/12/2026).
+
+    Fin de semana de liga: ocho partidos de Primera (casillas 1-8), seis de
+    Segunda (9-14) y el pleno al 15 Sevilla-Malaga. Se alimenta del fixture
+    versionado data/quiniela15_J26_scrape.json + data/horarios_J26.json y de
+    las lineas de los 5 + Gemini (invitado) en data/predicciones_J26.json.
+    Tecnotron, Grok y Gemini llevan la misma linea (superprompt); MrPurple
+    es la mas distinta (9 cambios respecto a las IA). El pleno del boleto
+    unificado es M-0 (mayoria: cuatro de seis lineas; Programa lleva 1-1 y
+    Sonia 2-1). La J25 (SELAE 26, Copa 1-3/12) no se publica en la web y no
+    se toca: la clasificacion la omite automaticamente, como a la J18 y la J23.
+    """
+    updated = ensure_jornada_completa(conn, 26)
+    imported = _import_compact_prediction_tickets(conn, 26)
+    _import_jornada_resultados(conn, 26)
+    if updated or imported:
+        conn.commit()
+    return updated + imported
+
+
 def ensure_jornada_29(conn):
     updated = ensure_jornada_completa(conn, 29)
     imported = _import_compact_prediction_tickets(conn, 29)
@@ -999,7 +1110,14 @@ def run_startup_migrations():
             ensure_jornada_12(conn)
             ensure_jornada_16(conn)
             ensure_jornada_17(conn)
+            ensure_jornada_19(conn)
+            ensure_jornada_20(conn)
+            ensure_jornada_21(conn)
+            ensure_jornada_22(conn)
+            ensure_jornada_24(conn)
+            ensure_jornada_26(conn)
             ensure_jornada_29(conn)
+            ensure_votos_pena_table(conn)
             # Red de seguridad: aplica los resultados oficiales de TODAS las
             # jornadas que tengan fichero (incluidas futuras J12+). Es
             # idempotente (solo rellena filas vacias/en juego, nunca reescribe

@@ -2,6 +2,98 @@
 
 Formato inspirado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## 2026-11-22 — La portada deja de quedarse en «Cargando el directo… Reintentando»
+
+### Corregido
+
+- **El 503 del arranque era el «Reintentando (n/4)».** `/api/liga/data`
+  contestaba `503 cold_start` mientras el collector hacía su primera pasada
+  tras cada arranque/despliegue. En producción esa pasada (scrape Q15 +
+  Highlightly + agenda + clasificaciones) dura bastante más que los 4
+  reintentos del navegador (2 s, 4 s, 6 s y 8 s), así que la portada se
+  quedaba sin datos y solo un F5 manual la recuperaba. Ahora la petición
+  espera un margen corto (1,2 s) y **sirve el último snapshot persistido**;
+  solo las peticiones automáticas (`?auto=1`, cabecera `X-Liga-Retry`) reciben
+  el 503, y con `Retry-After: 1`. Si la primera pasada se queda colgada más de
+  30 s, se deja de esperar y se pinta el snapshot en vez de bloquear la
+  portada para siempre (afectaba también a las CLI que construyen la app).
+- **El scrape Q15 de primera pintura bloqueaba la respuesta.** Se lanzaba
+  dentro del ciclo de la petición con un tope de 6 s y se esperaba
+  (`worker.join`). Medido en local: la primera petición tardaba **4,8 s**
+  aunque la BD ya tuviera los 15 partidos, porque el scrape ni siquiera
+  llegaba a responder. Ahora corre en segundo plano; la respuesta sale con la
+  foto de la BD y el poll del directo recoge el scrape cuando escribe su caché.
+- **El navegador no tenía presupuesto de red.** Toda petición del arranque
+  lleva tope de espera propio (`AbortController`: 8 s la primera, 20 s la
+  carga completa; antes el único tope era el de 30 s del service worker) y el
+  reintento se marca con `X-Liga-Retry` para que el backend no lo retenga.
+- **El reintento ya no parece un error.** Mientras reintenta se pinta el
+  esqueleto de la portada, no una caja de texto gris; y si ya había datos en
+  pantalla, un fallo del refresco mantiene la última versión con un aviso, sin
+  tapar la página.
+
+### Añadido
+
+- **Esqueleto de la portada en el propio HTML** (`#matches-body`). Antes del
+  primer `renderArena()` la página mostraba un hueco vacío: con el servidor
+  arrancando no había ni contenido ni pista visual. Ahora hay un esqueleto
+  accesible (`role="status"`) que no depende de ningún script ni de ninguna
+  API, y estilos propios (`.arena-skeleton*`) en
+  `themes/newspaper/animations.css`.
+
+### Rendimiento medido (local, J22)
+
+| Escenario | Antes | Ahora |
+| --- | --- | --- |
+| Primera petición tras arrancar | 503 + «Reintentando» o 4,8 s | **200 en ~1,3 s** |
+| Petición con el servidor caliente | ~50 ms | ~50 ms |
+| Portada completa pintada (jsdom) | bloqueada por el 503 | **~0,8 s** |
+
+- `tests/test_primera_pintura_portada.py` (nuevo), `tests/test_cold_start_retry.py`
+  y `tests/test_web_collector_startup.py` fijan el comportamiento.
+
+## 2026-11-07 — Legibilidad de los textos pequeños y fuentes sin fantasmas
+
+### Corregido
+
+- **Suelo de tamaño de texto.** Todas las declaraciones por debajo de ~11,5px
+  que cargaba la portada (0,5rem–0,68rem y 9/10/10,5px; 90 reglas en 16 hojas)
+  suben a **0,72rem**. Destacado: la barra de consenso de la peña pasa de 8px
+  de alto a 12px para que su numeración `%1/%X/%2` quepa en el nuevo tamaño.
+- **Fuentes fantasma tan lejos.** `kawaii.css` referenciaba `Inter` (no se
+  carga) y caía en Segoe UI/Arial según el dispositivo; esos elementos usan
+  ahora `var(--font-ui)` (Outfit). `--kk-font` apunta a `var(--font-ui)` en vez
+  de duplicar el stack, y los monos de kawaii usan `var(--font-data)`
+  (JetBrains Mono) en lugar de declarar "IBM Plex Mono" otra vez.
+- **Suelo también en `font:` y en `<small>` relativos.** Los atajos
+  `font: 600 .6rem/...` (25 en kawaii) tenían el mismo problema y el `small`
+  sin regla propia encoge un 0.83x por defecto del navegador
+  (`small/sub/sup { font-size: max(0.72rem, 0.83em) }`); el token
+  `--text-2xs` sube de 0.625rem a 0.72rem.
+- **Clasificación: "9 pts" ya en una línea.** `.kk-sc` era `flex-direction:
+  column` y troceaba el número, la palabra "pts" y el historial en tres
+  renglones apilados. Ahora fluyen juntos y el detalle por jornada baja
+  debajo.
+- **Tooltip del partido completo** al pasar sobre los nombres de la fila
+  (`title="Local – Visitante"`) y tildes corregidas en pantalla para los días
+  sin tilde del calendario ("sábado", "miércoles"), sin tocar el payload.
+- Bump de caché de las hojas editadas (`v=`) incluidos los late assets
+  (`onboarding.jsx`/`post_jornada`) y de `navigation.js` (registra
+  `cover_page.js` con su nueva versión).
+
+## 2026-11-05 — Nueva jornada interna J19 (SELAE 20)
+
+### Añadido
+
+- Calendario verificado de los 15 partidos del boleto SELAE 20, del 7 al 8 de
+  noviembre. La portada y el panel directo pasan a mostrar esta jornada como
+  activa; la hora de cierre se marca como estimada.
+- Migración idempotente para importar los fixtures de J19 y los resultados
+  oficiales completos de J17. Los boletos de la nueva jornada se mantienen
+  vacíos hasta que los jugadores los envíen.
+- La vista desde J19 conserva separadas las cuentas de MrPurple y Sonia; ya no
+  duplica o renombra la línea de MrPurple como «Programa».
+
 ## 2026-11-01 — Los partidos ya jugados vuelven a mostrar su resultado
 
 ### Corregido
