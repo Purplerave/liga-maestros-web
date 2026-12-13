@@ -20,7 +20,7 @@ import json
 import logging
 import os
 import time
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import requests
 
@@ -215,7 +215,6 @@ def _parse_kickoff(raw):
     if not raw:
         return None
     try:
-        from datetime import timezone
         from zoneinfo import ZoneInfo
 
         value = str(raw).strip()
@@ -223,7 +222,7 @@ def _parse_kickoff(raw):
             value = value[:-1] + "+00:00"
         dt = datetime.fromisoformat(value)
         if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
+            dt = dt.replace(tzinfo=UTC)
         return dt.astimezone(ZoneInfo("Europe/Madrid")).replace(tzinfo=None)
     except (TypeError, ValueError, OverflowError):
         return None

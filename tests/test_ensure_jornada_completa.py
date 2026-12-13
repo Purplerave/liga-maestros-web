@@ -144,8 +144,11 @@ def test_ticket_payload_repairs_existing_stale_feminine_fixture_rows(monkeypatch
         conn.execute(
             """INSERT INTO resultados (jornada, partido_id, local, visitante, status, fecha, hora)
                VALUES (991, ?, ?, ?, 'NS', '2026-12-13', '12:00')""",
-            (pid, (f"Equipo local (F) {pid}" if pid in (13, 14) else f"Local {pid}"),
-             (f"Equipo visitante (F) {pid}" if pid in (13, 14) else f"Visita {pid}")),
+            (
+                pid,
+                (f"Equipo local (F) {pid}" if pid in (13, 14) else f"Local {pid}"),
+                (f"Equipo visitante (F) {pid}" if pid in (13, 14) else f"Visita {pid}"),
+            ),
         )
     conn.commit()
     fixtures = [(pid, f"Local {pid}", f"Visita {pid}", "2026-12-13", "12:00") for pid in range(1, 16)]
@@ -156,10 +159,14 @@ def test_ticket_payload_repairs_existing_stale_feminine_fixture_rows(monkeypatch
     partidos = matches_payload.build_jornada_matches(conn, 991, {})
 
     assert (partidos[12]["local"], partidos[12]["visitante"], partidos[12]["hora"]) == (
-        "Real Sociedad (F)", "Atlético de Madrid (F)", "12:00"
+        "Real Sociedad (F)",
+        "Atlético de Madrid (F)",
+        "12:00",
     )
     assert (partidos[13]["local"], partidos[13]["visitante"], partidos[13]["hora"]) == (
-        "Espanyol (F)", "Sevilla (F)", "16:00"
+        "Espanyol (F)",
+        "Sevilla (F)",
+        "16:00",
     )
 
 
