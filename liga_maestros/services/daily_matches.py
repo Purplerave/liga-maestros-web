@@ -20,7 +20,7 @@ import json
 import logging
 import os
 import time
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import requests
 
@@ -151,12 +151,28 @@ def fetch_today_agenda(date_text=None):
 
 
 def refresh_daily_agenda(force=False):
-    """Build/update today's agenda file once per day. Returns the agenda."""
+    """Build/update today's agenda, retrying during the day for late fixtures.
+
+    Providers can publish or correct same-day fixtures after the first poll;
+    a once-per-day cache made a transient empty/partial response stick until
+    tomorrow. Keep the API quota bounded while refreshing the schedule every
+    15 minutes and retry empty agendas sooner on the next tracker tick.
+    """
     today = today_madrid()
     path = _agenda_path(today)
     state = _load_state()
     if not force and state.get("agenda_date") == today and os.path.exists(path):
-        return _load_json(path, {"date": today, "matches": []})
+        cached = _load_json(path, {"date": today, "matches": []})
+        fetched_at = cached.get("fetched_at")
+        try:
+            fetched_dt = datetime.fromisoformat(str(fetched_at))
+            if fetched_dt.tzinfo is not None:
+                fetched_dt = fetched_dt.astimezone(madrid_now().tzinfo).replace(tzinfo=None)
+            fresh = (madrid_now().replace(tzinfo=None) - fetched_dt).total_seconds() < 900
+        except (TypeError, ValueError):
+            fresh = False
+        if fresh and cached.get("matches"):
+            return cached
 
     matches = fetch_today_agenda(today)
     agenda = {
@@ -190,12 +206,25 @@ def refresh_daily_agenda(force=False):
 
 
 def _parse_kickoff(raw):
+    """Parse provider kickoff timestamps reliably, including ISO variants.
+
+    Highlightly has returned fractional and non-fractional UTC timestamps as
+    well as explicit offsets. Treat naive ISO timestamps as UTC (the API
+    contract), then convert to Madrid before comparing with the local clock.
+    """
+    if not raw:
+        return None
     try:
         from zoneinfo import ZoneInfo
 
-        dt = datetime.strptime(str(raw), "%Y-%m-%dT%H:%M:%S.%fZ")
-        return dt.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo("Europe/Madrid")).replace(tzinfo=None)
-    except Exception:
+        value = str(raw).strip()
+        if value.endswith("Z"):
+            value = value[:-1] + "+00:00"
+        dt = datetime.fromisoformat(value)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=UTC)
+        return dt.astimezone(ZoneInfo("Europe/Madrid")).replace(tzinfo=None)
+    except (TypeError, ValueError, OverflowError):
         return None
 
 

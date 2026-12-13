@@ -45,6 +45,24 @@ def test_agenda_fetches_once_per_day(tmp_path, monkeypatch):
     assert first["matches"][0]["home"] == "CD Castellón"
 
 
+def test_empty_agenda_is_retried_instead_of_cached_for_the_whole_day(tmp_path, monkeypatch):
+    _patch_data_dir(tmp_path, monkeypatch)
+    calls = []
+    monkeypatch.setattr(daily_matches, "today_madrid", lambda: "2026-08-15")
+
+    def fetch(date_text=None):
+        calls.append(date_text)
+        return [] if len(calls) == 1 else [_sample_api_match()]
+
+    monkeypatch.setattr(daily_matches, "fetch_today_agenda", fetch)
+    first = daily_matches.refresh_daily_agenda()
+    second = daily_matches.refresh_daily_agenda()
+
+    assert first["matches"] == []
+    assert len(second["matches"]) == 1
+    assert len(calls) == 2
+
+
 def test_agenda_feeds_live_panel_with_scheduled_matches(tmp_path, monkeypatch):
     _patch_data_dir(tmp_path, monkeypatch)
     monkeypatch.setattr(daily_matches, "fetch_today_agenda", lambda date_text=None: [_sample_api_match()])
@@ -56,6 +74,15 @@ def test_agenda_feeds_live_panel_with_scheduled_matches(tmp_path, monkeypatch):
     assert len(panel) == 1
     assert panel[0]["home"]["name"] == "CD Castellón"
     assert panel[0]["competition_name"] == "LA LIGA"
+
+
+def test_kickoff_parser_accepts_provider_iso_variants():
+    from datetime import datetime
+
+    assert daily_matches._parse_kickoff("2026-08-15T19:30:00.000Z") == datetime(2026, 8, 15, 21, 30)
+    assert daily_matches._parse_kickoff("2026-08-15T19:30:00Z") == datetime(2026, 8, 15, 21, 30)
+    assert daily_matches._parse_kickoff("2026-08-15T19:30:00+00:00") == datetime(2026, 8, 15, 21, 30)
+    assert daily_matches._parse_kickoff("invalid") is None
 
 
 def test_live_window_detection(tmp_path, monkeypatch):
