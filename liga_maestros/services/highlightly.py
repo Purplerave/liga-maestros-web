@@ -125,9 +125,12 @@ _CORE_NOISE_TOKENS = frozenset(
     }
 )
 # How long after kickoff a match without a confirmed result is still polled.
-# Covers the weekend chain (Fri -> Sat -> Sun) without burning quota on rows
-# that need manual intervention.
-HIGHLIGHTLY_PENDING_WINDOW_HOURS = float(os.getenv("HIGHLIGHTLY_PENDING_WINDOW_HOURS", "30"))
+# Keep the whole weekend plus the Monday catch-up: a Saturday match can be
+# absent from a paginated provider feed until after the weekend. A 30h window
+# stopped polling it before Monday, leaving the last live score (or no score)
+# in the quiniela. Only dates with an unconfirmed quiniela result incur the
+# per-league calls, so this wider window does not poll completed rounds.
+HIGHLIGHTLY_PENDING_WINDOW_HOURS = float(os.getenv("HIGHLIGHTLY_PENDING_WINDOW_HOURS", "168"))
 
 _highlightly_refresh_lock = threading.RLock()
 _highlightly_last_refresh = 0

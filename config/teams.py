@@ -24,6 +24,9 @@ TEAM_LOGO_ALIASES = {
     "DEPOR": "DEPORTIVO LA CORUNA",
     "RC DEPORTIVO": "DEPORTIVO LA CORUNA",
     "DEPORTIVO LA CORUNA": "DEPORTIVO LA CORUNA",
+    # Quiniela publica a veces "Deportivo de La Coruña" mientras el roster
+    # oficial usa "RC Deportivo" y el proveedor "Deportivo La Coruña".
+    "DEPORTIVO DE LA CORUNA": "DEPORTIVO LA CORUNA",
     "FC BARCELONA": "BARCELONA",
     "BARCA": "BARCELONA",
     "GETAFE CF": "GETAFE",

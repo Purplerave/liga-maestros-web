@@ -14,7 +14,7 @@ actualizaba la fila.
 """
 
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import config
 from liga_maestros.db import migrations
@@ -127,6 +127,25 @@ def test_pending_window_ignores_long_finished_rows(tmp_path, monkeypatch):
 
     assert len(calls) == 1, "fuera de la ventana no se gastan llamadas extra"
     assert all("leagueId" not in c for c in calls)
+
+
+def test_monday_catchup_still_queries_unconfirmed_weekend_results(tmp_path, monkeypatch):
+    _patch_env(monkeypatch, tmp_path)
+    conn = sqlite3.connect(config.DB_PATH)
+    conn.row_factory = sqlite3.Row
+    _seed(conn, monkeypatch, tmp_path, "STALE", 1, 1)
+    # Simula el lunes, 48 horas después del inicio: el marcador del sábado no
+    # debe quedar congelado por haber vencido una ventana de 30 horas.
+    now = datetime.fromisoformat(f"{FECHA}T{HORA}") + timedelta(hours=48)
+    monkeypatch.setattr(highlightly, "madrid_now", lambda: now)
+    calls = []
+    _patch_feed(monkeypatch, calls)
+
+    matches = highlightly.fetch_highlightly_matches(FECHA, conn=conn, jornada=3, max_calls=4)
+    conn.close()
+
+    assert [m["id"] for m in matches] == [778899]
+    assert config.HIGHLIGHTLY_LEAGUES["SEGUNDA DIVISION"] in [c.get("leagueId") for c in calls if "leagueId" in c]
 
 
 def test_pending_call_respects_refresh_budget(tmp_path, monkeypatch):
