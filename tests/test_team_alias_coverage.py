@@ -33,7 +33,7 @@ def test_all_current_mens_roster_names_have_unique_canonical_keys(league, teams)
         ("Atlético de Madrid", ("At. Madrid", "Atletico Madrid", "Atletico de Madrid")),
         ("Deportivo Alavés", ("Alaves", "Deportivo Alaves", "Alavés")),
         ("R. Racing Club", ("Racing de Santander", "Racing Santander", "Racing Club")),
-        ("RC Deportivo", ("Deportivo", "Deportivo La Coruna", "Deportivo de La Coruña", "RC Deportivo")), 
+        ("RC Deportivo", ("Deportivo", "Deportivo La Coruna", "Deportivo de La Coruña", "RC Deportivo")),
         ("Málaga CF", ("Malaga", "Malaga CF")),
         ("CD Castellón", ("Castellon", "CD Castellon")),
         ("R. Sociedad B", ("Real Sociedad B", "Real Sociedad II")),

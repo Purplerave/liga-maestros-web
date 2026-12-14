@@ -145,9 +145,7 @@ def test_monday_catchup_still_queries_unconfirmed_weekend_results(tmp_path, monk
     conn.close()
 
     assert [m["id"] for m in matches] == [778899]
-    assert config.HIGHLIGHTLY_LEAGUES["SEGUNDA DIVISION"] in [
-        c.get("leagueId") for c in calls if "leagueId" in c
-    ]
+    assert config.HIGHLIGHTLY_LEAGUES["SEGUNDA DIVISION"] in [c.get("leagueId") for c in calls if "leagueId" in c]
 
 
 def test_pending_call_respects_refresh_budget(tmp_path, monkeypatch):
