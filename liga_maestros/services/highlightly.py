@@ -137,6 +137,8 @@ _highlightly_last_refresh = 0
 _highlightly_refresh_thread = None
 _highlightly_refresh_started_at = 0
 _highlightly_thread_management_lock = threading.Lock()
+_liga_f_variant_index = 0
+_liga_f_variant_lock = threading.Lock()
 
 
 def resolve_jornada(conn, jornada=None):
@@ -268,7 +270,7 @@ def _local_league_status_for_date(conn, jornada, date_text, league_name):
         return {"known": False, "all_finished": False}
     rows = conn.execute(
         """
-        SELECT local, visitante, status
+        SELECT local, visitante, status, goles_local, goles_visitante
         FROM resultados
         WHERE jornada = ? AND substr(COALESCE(fecha, ''), 1, 10) = ?
         """,
@@ -281,10 +283,18 @@ def _local_league_status_for_date(conn, jornada, date_text, league_name):
     ]
     if not league_rows:
         return {"known": False, "all_finished": False}
-    final_statuses = {"FT", "FINISHED", "TERMINADO"}
+    final_statuses = _CONFIRMED_FINAL_STATUSES
     return {
         "known": True,
-        "all_finished": all(str(row["status"] or "").upper() in final_statuses for row in league_rows),
+        # A terminal status without both goals is still a missing result and
+        # must be queried. Otherwise an FT row with NULL score can starve later
+        # fixtures while the generic feed is paginated.
+        "all_finished": all(
+            str(row["status"] or "").upper() in final_statuses
+            and row["goles_local"] is not None
+            and row["goles_visitante"] is not None
+            for row in league_rows
+        ),
     }
 
 
@@ -450,24 +460,27 @@ def _append_liga_f_matches(matches, date_text, headers, needed, budget=None):
     results (dedup by id). One extra call per date, only when the quiniela
     actually tracks a women's fixture that day.
     """
-    if not needed:
+    global _liga_f_variant_index
+    if not needed or (budget is not None and budget <= 0):
         return matches
-    for name_variant in _LIGA_F_NAME_VARIANTS:
-        if budget is not None and budget <= 0:
-            break
-        try:
-            extra = _highlightly_get_matches(
-                {"date": date_text, "leagueName": name_variant, "timezone": "Europe/Madrid", "limit": 100},
-                headers,
-            )
-        except Exception:
-            extra = []
-        if budget is not None:
-            budget -= 1
-        if not extra:
-            continue
+
+    # Make at most one explicit Liga F request per date and refresh pass.
+    # Trying every spelling on the earliest date used to consume all four API
+    # calls (generic + three leagueName variants), starving later dates in the
+    # same jornada. Rotate variants between requests so provider naming
+    # differences still get retried without monopolising the daily budget.
+    with _liga_f_variant_lock:
+        name_variant = _LIGA_F_NAME_VARIANTS[_liga_f_variant_index]
+        _liga_f_variant_index = (_liga_f_variant_index + 1) % len(_LIGA_F_NAME_VARIANTS)
+    try:
+        extra = _highlightly_get_matches(
+            {"date": date_text, "leagueName": name_variant, "timezone": "Europe/Madrid", "limit": 100},
+            headers,
+        )
+    except Exception:
+        extra = []
+    if extra:
         _merge_unique_matches(matches, extra, "LIGA F")
-        break
     return matches
 
 
@@ -511,7 +524,21 @@ def fetch_highlightly_matches(date_text, conn=None, jornada=None, max_calls=None
             matches = _append_liga_f_matches(matches, date_text, headers, True, budget=budget)
             budget = max(0, budget - max(0, int(get_highlightly_usage().get("calls", 0)) - before))
         if has_pending:
-            matches = _append_priority_league_matches(matches, date_text, headers, _PENDING_LEAGUE_NAMES, budget=budget)
+            # Only spend the follow-up budget on a men's competition whose own
+            # fixtures are still unresolved. A missing Liga F score used to
+            # trigger redundant Primera + Segunda calls for the same date,
+            # consuming the whole pass and starving later match dates.
+            pending_leagues = []
+            for league_name in _PENDING_LEAGUE_NAMES:
+                local_status = (
+                    _local_league_status_for_date(conn, jornada, date_text, league_name)
+                    if conn is not None and jornada is not None
+                    else {"known": False, "all_finished": False}
+                )
+                if not local_status["known"] or not local_status["all_finished"]:
+                    pending_leagues.append(league_name)
+            if pending_leagues:
+                matches = _append_priority_league_matches(matches, date_text, headers, pending_leagues, budget=budget)
         return matches
 
     calls_used = 0
