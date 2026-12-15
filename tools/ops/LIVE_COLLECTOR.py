@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import shutil
 import sqlite3
 import sys
@@ -17,8 +18,14 @@ if _scrapers_dir not in sys.path:
 if str(Path(__file__).resolve().parent.parent.parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from SCRAPE_QUINIELA15_DIRECTO import scrape as scrape_q15_directo  # noqa: E402
+from SCRAPE_QUINIELA15_DIRECTO import (  # noqa: E402
+    scrape_verified as scrape_q15_verificado,
+)
 
+# El cache de directo se escribe con el barrido verificado por contenido:
+# scrape_verified() elige la pagina de quiniela15.com cuyo contenido cruza
+# con los equipos de la jornada (la CLI ``scrape`` plana sigue existiendo
+# en el modulo del scraper para uso manual).
 import config  # noqa: E402
 from liga_maestros import utils  # noqa: E402
 from liga_maestros.db.connection import get_db  # noqa: E402
@@ -433,11 +440,66 @@ def should_refresh(jornada=None):
     return bool(window.get("enabled")), window
 
 
+def expected_pairs_for_jornada(conn, jornada):
+    """Pares (local, visitante) esperados de la jornada para verificar contenido.
+
+    Fuente primaria: la tabla ``resultados`` (las filas del boleto ya sembradas).
+    Respaldo: el scrape versionado de la jornada (``quiniela15_JN_scrape.json``),
+    que existe incluso antes de sembrar la jornada nueva. Sirve para que el
+    barrido de paginas de quiniela15.com reconozca cual es el boleto de la
+    jornada aunque la numeracion de la web no coincida con ``boleto.selae``
+    (J29 2026/27: selae=30, pagina real 29).
+    """
+    pairs = {}
+    if conn is not None:
+        try:
+            for row in conn.execute(
+                "SELECT partido_id, local, visitante FROM resultados WHERE jornada = ? ORDER BY partido_id",
+                (int(jornada),),
+            ).fetchall():
+                pairs[int(row["partido_id"])] = (row["local"], row["visitante"])
+        except Exception:
+            pairs = {}
+    if not pairs:
+        for base in (
+            getattr(config, "SEED_DATA_DIR", "") or "",
+            getattr(config, "DATA_DIR", "") or "",
+            str(Path(__file__).resolve().parent.parent.parent / "data"),
+        ):
+            if not base:
+                continue
+            path = os.path.join(base, f"quiniela15_J{int(jornada)}_scrape.json")
+            try:
+                with open(path, encoding="utf-8") as handle:
+                    data = json.load(handle)
+            except (OSError, ValueError, TypeError):
+                continue
+            if not isinstance(data, dict) or int(data.get("jornada") or 0) != int(jornada):
+                continue
+            for partido in data.get("partidos") or []:
+                try:
+                    num = int(partido.get("num") or partido.get("id") or 0)
+                except (TypeError, ValueError):
+                    continue
+                local = str(partido.get("local") or "").strip()
+                visitante = str(partido.get("visitante") or "").strip()
+                if num and local and visitante:
+                    pairs[num] = (local, visitante)
+            if pairs:
+                break
+    return pairs
+
+
 def write_q15_directo_cache(jornada):
     if not jornada:
         return {"matches": 0, "last_success_per_match": {}}
     started_at = time.time()
-    payload = scrape_q15_directo(int(jornada))
+    try:
+        with get_db() as _pairs_conn:
+            expected_pairs = expected_pairs_for_jornada(_pairs_conn, jornada)
+    except Exception:
+        expected_pairs = {}
+    payload = scrape_q15_verificado(int(jornada), expected_pairs=expected_pairs)
     try:
         matches = validate_q15_payload(payload, jornada)
     except ValueError as exc:
@@ -548,7 +610,7 @@ def apply_q15_results_to_db(jornada, payload):
             elif q15_status in ("HT", "HALF TIME BREAK"):
                 status = "HT"
             elif q15_status in ("FT", "FINISHED", "TERMINADO"):
-                # La quiniela15 solo enseña marcador sin parpadeo cuando el
+                # La quiniela15 solo ensena marcador sin parpadeo cuando el
                 # partido ha acabado, asi que el FT ya no se deduce por reloj.
                 # Suelo de seguridad: un FT antes de este margen casi siempre es
                 # un partido suspendido o un parpadeo que se ha caido, y cerrarlo

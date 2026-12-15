@@ -120,6 +120,99 @@ def resolve_boleto_number(jornada):
     return resolved
 
 
+def boleto_url_candidates(jornada, preferred=None):
+    """Numeros de pagina candidatos de quiniela15.com para una jornada, en orden.
+
+    La numeracion de las paginas ``/resultados-quiniela/N`` NO esta garantizada
+    que coincida con ``boleto.selae``: en la J29 (2026/27) el scrape de la
+    jornada registraba ``selae=30`` pero la tabla de resultados de ese boleto
+    vivia en ``/resultados-quiniela/29`` (la pagina 30 ya era el boleto
+    siguiente, jugado el 15-17/12). Con un metadato equivocado el colector
+    descargaba otro boleto entero, el cruce de equipos descartaba las quince
+    filas (``q15_team_mismatch_skipped``) y la jornada se quedaba sin
+    resultados aunque quiniela15.com los publicara.
+
+    La lista combina el numero resuelto, la propia jornada y sus vecinos, con
+    el numero verificado en contenido (``preferred``, p. ej. persistido por el
+    colector tras un barrido exitoso) siempre primero. Deduplicado y acotado a
+    1..999. Nunca lanza.
+    """
+    candidates = []
+
+    def _push(value):
+        try:
+            number = int(str(value).strip())
+        except (TypeError, ValueError):
+            return
+        if MIN_BOLETO <= number <= MAX_BOLETO and number not in candidates:
+            candidates.append(number)
+
+    _push(preferred)
+    _push(resolve_boleto_number(jornada))
+    _push(jornada)
+    try:
+        base = int(jornada)
+        _push(base + 1)
+        _push(base - 1)
+    except (TypeError, ValueError):
+        pass
+    resolved = resolve_boleto_number(jornada)
+    if resolved is not None:
+        _push(resolved + 1)
+        _push(resolved - 1)
+    return candidates
+
+
 def clear_cache():
     """Olvida lo resuelto (tests y recargas de datos en caliente)."""
     _CACHE.clear()
+
+
+# Numero de pagina de quiniela15.com verificado EN CONTENIDO para cada jornada.
+# ``boleto.selae`` y la numeracion real de /resultados-quiniela/N llevan años
+# desalineados (J29 2026/27: selae=30, pagina real 29), asi que el numero solo
+# se considera fiable una vez que una descarga ha cruzado sus quince filas con
+# los equipos de la jornada. Ese numero se guarda aqui para que las pasadas
+# siguientes descarguen una sola pagina en vez de barrer candidatos.
+VERIFIED_PAGES_FILENAME = "BOLETO_PAGINAS_VERIFICADAS.json"
+
+
+def _verified_pages_path():
+    return os.path.join(config.DATA_DIR, VERIFIED_PAGES_FILENAME)
+
+
+def load_verified_boleto_page(jornada):
+    """Pagina de resultados verificada para la jornada, si la hay. Nunca lanza."""
+    try:
+        key = str(int(jornada))
+    except (TypeError, ValueError):
+        return None
+    data = _read_json(_verified_pages_path())
+    if not isinstance(data, dict):
+        return None
+    return _validate(data.get(key))
+
+
+def save_verified_boleto_page(jornada, page):
+    """Recordar que la jornada publica sus resultados en ``page``. Nunca lanza."""
+    try:
+        key = str(int(jornada))
+        number = _validate(page)
+    except (TypeError, ValueError):
+        return False
+    if not number:
+        return False
+    data = _read_json(_verified_pages_path())
+    if not isinstance(data, dict):
+        data = {}
+    if data.get(key) == number:
+        return True
+    data[key] = number
+    tmp_path = f"{_verified_pages_path()}.tmp"
+    try:
+        with open(tmp_path, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False)
+        os.replace(tmp_path, _verified_pages_path())
+        return True
+    except OSError:
+        return False

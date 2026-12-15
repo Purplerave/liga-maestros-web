@@ -241,7 +241,13 @@ class TestAplicarResultadosQ15:
         partial["fetched_at"] = "2026-09-06T18:40:00"
 
         monkeypatch.setattr(collector, "DATA_DIR", Path(tmp_path))
-        monkeypatch.setattr(collector, "scrape_q15_directo", lambda jornada: partial)
+        # El cache usa el barrido verificado (scrape_verified): un payload
+        # "parcial" simulado entra tal cual por la misma puerta.
+        monkeypatch.setattr(
+            collector,
+            "scrape_q15_verificado",
+            lambda jornada, expected_pairs=None: partial,
+        )
 
         detail = collector.write_q15_directo_cache(4)
 

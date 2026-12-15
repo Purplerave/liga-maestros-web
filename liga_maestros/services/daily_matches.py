@@ -122,16 +122,27 @@ def fetch_today_agenda(date_text=None):
         "PRIMERA DIVISION FEMENINA",
         "LIGA F FEMENINA",
     }
+    seen_league_ids = set()
     for league_name, league_id in config.HIGHLIGHTLY_LEAGUES.items():
         if league_name not in config.STANDINGS_LEAGUES and league_name.upper() not in allowed:
+            continue
+        # Las cuatro entradas de Liga F comparten uno o dos IDs: sin este
+        # control la agenda gastaba hasta tres llamadas identicas (mas sus
+        # fallbacks por nombre) en cada refresco, quemando cuota que el
+        # seguimiento de resultados necesita.
+        if league_id in seen_league_ids:
             continue
         payload = _api_get(
             "/matches",
             {"date": date_text, "leagueId": league_id, "timezone": "Europe/Madrid", "limit": 100},
         )
-        # Fallback by name for Liga F if ID query empty
+        seen_league_ids.add(league_id)
+        # Fallback by name for Liga F if ID query empty. Las mismas variantes
+        # que el refresco de la quiniela (config.LIGA_F_NAME_VARIANTS): la
+        # temporada 2026/27 responde a "Primera División Femenina" (con
+        # tilde) y sin esa variante la agenda diaria perdía la Liga F entera.
         if (payload is None or not payload.get("data")) and league_name.upper() in allowed:
-            for name_variant in ("Liga F", "Liga F Moeve", "Primera Division Femenina"):
+            for name_variant in config.LIGA_F_NAME_VARIANTS:
                 fb = _api_get(
                     "/matches",
                     {"date": date_text, "leagueName": name_variant, "timezone": "Europe/Madrid", "limit": 100},
@@ -280,16 +291,24 @@ def backfill_recent_spanish_matches(days=3):
         if date_text in done:
             continue
         day_matches = []
+        fetch_failed = False
         for league_name in ("LA LIGA", "SEGUNDA DIVISION", "LIGA F"):
             league_id = config.HIGHLIGHTLY_LEAGUES.get(league_name)
             if not league_id:
-                # Try name fallback for Liga F
+                # Try name fallback for Liga F (mismas variantes canónicas que
+                # la agenda y el refresco de la quiniela).
                 if league_name == "LIGA F":
-                    for name_variant in ("Liga F", "Liga F Moeve", "Primera Division Femenina"):
+                    for name_variant in config.LIGA_F_NAME_VARIANTS:
                         payload = _api_get(
                             "/matches",
                             {"date": date_text, "leagueName": name_variant, "timezone": "Europe/Madrid", "limit": 100},
                         )
+                        if payload is None:
+                            # None = error de red/circuito/cuota, no una fecha
+                            # sin partidos: si se marcara la fecha como hecha,
+                            # ese dia perdería el relleno para siempre.
+                            fetch_failed = True
+                            continue
                         if payload:
                             for match in payload.get("data", []):
                                 description = str((match.get("state") or {}).get("description") or "").upper()
@@ -304,6 +323,7 @@ def backfill_recent_spanish_matches(days=3):
                 {"date": date_text, "leagueId": league_id, "timezone": "Europe/Madrid", "limit": 100},
             )
             if payload is None:
+                fetch_failed = True
                 continue
             for match in payload.get("data", []):
                 description = str((match.get("state") or {}).get("description") or "").upper()
@@ -315,9 +335,10 @@ def backfill_recent_spanish_matches(days=3):
         if panel_matches:
             update_json_list_by_id_locked(panel_path, panel_matches)
             added += len(panel_matches)
-        done.add(date_text)
-        state["backfilled_dates"] = sorted(done)
-        _save_state(state)
+        if not fetch_failed:
+            done.add(date_text)
+            state["backfilled_dates"] = sorted(done)
+            _save_state(state)
     if added:
         logger.info("Backfill de partidos acabados: %d anadidos al panel", added)
     return added
