@@ -19,6 +19,20 @@ _LIGA_F_ID = env_int("HIGHLIGHTLY_LIGA_F_ID", 121144)
 _LIGA_F_MOEVE_ID = env_int("HIGHLIGHTLY_LIGA_F_MOEVE_ID", _LIGA_F_ID)
 _LIGA_F_ALT_ID = env_int("HIGHLIGHTLY_LIGA_F_ALT_ID", 12316)
 
+# Nombres con los que el proveedor puede publicar la Liga F, en orden de
+# preferencia para las consultas explicitas por ``leagueName``. La temporada
+# 2026/27 responde a "Primera División Femenina" (con tilde): sin esa variante
+# la consulta explicita volvia vacia y los partidos de Liga F de la quiniela
+# se quedaban en NS toda la semana. Todas las rutas que consultan Liga F por
+# nombre (refresco de la quiniela, agenda diaria, backfill) deben usar esta
+# misma lista para no divergir.
+LIGA_F_NAME_VARIANTS = (
+    "Liga F",
+    "Liga F Moeve",
+    "Primera Division Femenina",
+    "Primera División Femenina",
+)
+
 HIGHLIGHTLY_LEAGUES = {
     "LA LIGA": 119924,
     "SEGUNDA DIVISION": 120775,
