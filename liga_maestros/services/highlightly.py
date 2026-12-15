@@ -55,13 +55,10 @@ Q15_EXPECTED_MATCHES = 15
 
 # Liga F league names the provider may return. leagueName queries are more
 # stable than the season-dependent leagueId, so they are the first choice for
-# the guaranteed Liga F fetch (see _append_liga_f_matches).
-_LIGA_F_NAME_VARIANTS = (
-    "Liga F",
-    "Liga F Moeve",
-    "Primera Division Femenina",
-    "Primera División Femenina",
-)
+# the guaranteed Liga F fetch (see _append_liga_f_matches). La lista canónica
+# vive en config.LIGA_F_NAME_VARIANTS para que agenda y backfill usen las
+# mismas variantes (la 2026/27 es "Primera División Femenina", con tilde).
+_LIGA_F_NAME_VARIANTS = config.LIGA_F_NAME_VARIANTS
 _FEMININE_ROW_MARKERS = ("(F)", "FEMENINO", "FEMENINA")
 # Canonical keys of Liga F sides, so a fixture stored without the "(F)" marker
 # (e.g. "Las Planas") is still recognised as a women's match.
@@ -137,8 +134,51 @@ _highlightly_last_refresh = 0
 _highlightly_refresh_thread = None
 _highlightly_refresh_started_at = 0
 _highlightly_thread_management_lock = threading.Lock()
-_liga_f_variant_index = 0
+_liga_f_variant_state = {"working": None, "next": 0}
 _liga_f_variant_lock = threading.Lock()
+
+
+def _reset_liga_f_variant_state():
+    """Olvida la variante fija y el índice de rotación (tests y recargas)."""
+    with _liga_f_variant_lock:
+        _liga_f_variant_state["working"] = None
+        _liga_f_variant_state["next"] = 0
+
+
+def _next_liga_f_variant():
+    """Variante de nombre a usar en la siguiente consulta explicita de Liga F.
+
+    La variante que devolvio datos se reutiliza SIEMPRE primero. Antes se
+    rotaba un indice GLOBAL compartido por todas las fechas de la pasada: con
+    dos o mas fechas necesitando Liga F, cada fecha solo probaba variantes de
+    una paridad fija (la primera fecha, indices pares; la segunda, impares) y
+    si el nombre real del proveedor caia en la paridad equivocada, esa fecha
+    NUNCA lo consultaba. En la J29 2026/27 dejo "Valencia (F) - Barcelona (F)"
+    en NS para siempre mientras "Alaves (F) - Real Madrid (F)" (la otra fecha,
+    paridad opuesta, o salvada por el feed generico) si que se rellenaba.
+
+    El sticky elimina esa loteria: en cuanto una variante responde con datos,
+    todas las fechas la usan; si deja de responder (renombro del proveedor),
+    se olvida y la rotacion se reanuda. Nunca lanza.
+    """
+    with _liga_f_variant_lock:
+        working = _liga_f_variant_state["working"]
+        if working:
+            return working
+        variants = _LIGA_F_NAME_VARIANTS
+        variant = variants[_liga_f_variant_state["next"] % len(variants)]
+        _liga_f_variant_state["next"] = (_liga_f_variant_state["next"] + 1) % len(variants)
+        return variant
+
+
+def _remember_liga_f_variant(variant, worked):
+    """Fija (o suelta) la variante que responde con datos del proveedor."""
+    with _liga_f_variant_lock:
+        if worked:
+            _liga_f_variant_state["working"] = variant
+        elif _liga_f_variant_state["working"] == variant:
+            # Dejo de devolver datos (renombro de temporada): rotar de nuevo.
+            _liga_f_variant_state["working"] = None
 
 
 def resolve_jornada(conn, jornada=None):
@@ -210,7 +250,15 @@ def compute_refresh_window(conn, jornada=None):
         window_end = kickoff + timedelta(hours=3)
         if window_start <= now <= window_end:
             active_windows.append((window_start, window_end, kickoff))
-        elif kickoff < now <= kickoff + timedelta(hours=24):
+        elif kickoff < now <= kickoff + timedelta(hours=max(24.0, HIGHLIGHTLY_PENDING_WINDOW_HOURS)):
+            # La ventana de repesca usa el mismo horizonte que la de ligas
+            # pendientes (168h por defecto): cortarla a 24h congelaba para
+            # siempre toda fecha a la que el proveedor no le hubiera dado
+            # datos durante el fin de semana (Liga F fuera de la pagina
+            # generica truncada), y la jornada activa quedaba excluida del
+            # catch-up multi-jornada por ser la "excluded". Con una fila sin
+            # confirmar, la pasada sigue abierta a 900s hasta que el resultado
+            # entra o expira el horizonte.
             needs_result_catchup = True
 
     all_finished = all(str(r["status"] or "").upper() in ("FT", "FINISHED", "TERMINADO") for r in rows)
@@ -317,12 +365,7 @@ def _highlightly_get_matches(params, headers):
                 config.HIGHLIGHTLY_LEAGUES.get("PRIMERA DIVISION FEMENINA"),
             }
             if league_id in liga_f_ids:
-                for name_variant in (
-                    "Liga F",
-                    "Liga F Moeve",
-                    "Primera Division Femenina",
-                    "Primera División Femenina",
-                ):
+                for name_variant in config.LIGA_F_NAME_VARIANTS:
                     try:
                         fallback_params = {
                             "date": params.get("date"),
@@ -460,18 +503,16 @@ def _append_liga_f_matches(matches, date_text, headers, needed, budget=None):
     results (dedup by id). One extra call per date, only when the quiniela
     actually tracks a women's fixture that day.
     """
-    global _liga_f_variant_index
     if not needed or (budget is not None and budget <= 0):
         return matches
 
     # Make at most one explicit Liga F request per date and refresh pass.
     # Trying every spelling on the earliest date used to consume all four API
     # calls (generic + three leagueName variants), starving later dates in the
-    # same jornada. Rotate variants between requests so provider naming
-    # differences still get retried without monopolising the daily budget.
-    with _liga_f_variant_lock:
-        name_variant = _LIGA_F_NAME_VARIANTS[_liga_f_variant_index]
-        _liga_f_variant_index = (_liga_f_variant_index + 1) % len(_LIGA_F_NAME_VARIANTS)
+    # same pass. La variante que funciona se fija y se usa primero (ver
+    # _next_liga_f_variant); solo si falla rota la siguiente, una por pasada
+    # y fecha, sin monopolizar el presupuesto diario.
+    name_variant = _next_liga_f_variant()
     try:
         extra = _highlightly_get_matches(
             {"date": date_text, "leagueName": name_variant, "timezone": "Europe/Madrid", "limit": 100},
@@ -479,6 +520,7 @@ def _append_liga_f_matches(matches, date_text, headers, needed, budget=None):
         )
     except Exception:
         extra = []
+    _remember_liga_f_variant(name_variant, bool(extra))
     if extra:
         _merge_unique_matches(matches, extra, "LIGA F")
     return matches
