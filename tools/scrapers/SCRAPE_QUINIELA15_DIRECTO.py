@@ -213,14 +213,22 @@ def parse_main_row(row):
     }
 
 
-def scrape(jornada):
-    # La jornada interna de la app NO es el numero de boleto de SELAE: en la
-    # temporada 2026/27 la J17 se juega con el boleto SELAE 18. Pedir
-    # /resultados-quiniela/<jornada interna> devolvia otro boleto ya jugado y
-    # el cruce de equipos descartaba las quince filas, asi que los resultados
-    # de la jornada no entraban nunca. El numero sale de los datos versionados
-    # (``boleto.selae`` del scrape de la jornada).
-    boleto = resolve_boleto_number(jornada) or int(jornada)
+def scrape(jornada, boleto=None):
+    # La jornada interna de la app NO tiene por que coincidir con el numero de
+    # pagina de quiniela15.com: en la temporada 2026/27 la J17 se juega con el
+    # boleto SELAE 18 y la J29 con el boleto SELAE 30, pero la tabla de
+    # resultados de la J29 vivia en /resultados-quiniela/29 (la pagina 30 ya
+    # era el boleto siguiente). Pedir una pagina equivocada devolvia otros
+    # quince partidos y el cruce de equipos descartaba todas las filas, asi que
+    # los resultados de la jornada no entraban nunca. El numero por defecto
+    # sale de los datos versionados (``boleto.selae`` del scrape de la
+    # jornada); el colector puede ademas pasar ``boleto`` explicito cuando ha
+    # verificado por contenido cual es la pagina correcta.
+    try:
+        boleto = int(boleto)
+    except (TypeError, ValueError):
+        boleto = None
+    boleto = boleto or resolve_boleto_number(jornada) or int(jornada)
     url = f"https://www.quiniela15.com/resultados-quiniela/{boleto}"
     response = fetch_page(url)
     soup = BeautifulSoup(response.text, "html.parser")
