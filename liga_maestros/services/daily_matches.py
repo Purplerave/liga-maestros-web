@@ -137,9 +137,12 @@ def fetch_today_agenda(date_text=None):
             {"date": date_text, "leagueId": league_id, "timezone": "Europe/Madrid", "limit": 100},
         )
         seen_league_ids.add(league_id)
-        # Fallback by name for Liga F if ID query empty
+        # Fallback by name for Liga F if ID query empty. Las mismas variantes
+        # que el refresco de la quiniela (config.LIGA_F_NAME_VARIANTS): la
+        # temporada 2026/27 responde a "Primera División Femenina" (con
+        # tilde) y sin esa variante la agenda diaria perdía la Liga F entera.
         if (payload is None or not payload.get("data")) and league_name.upper() in allowed:
-            for name_variant in ("Liga F", "Liga F Moeve", "Primera Division Femenina"):
+            for name_variant in config.LIGA_F_NAME_VARIANTS:
                 fb = _api_get(
                     "/matches",
                     {"date": date_text, "leagueName": name_variant, "timezone": "Europe/Madrid", "limit": 100},
@@ -292,9 +295,10 @@ def backfill_recent_spanish_matches(days=3):
         for league_name in ("LA LIGA", "SEGUNDA DIVISION", "LIGA F"):
             league_id = config.HIGHLIGHTLY_LEAGUES.get(league_name)
             if not league_id:
-                # Try name fallback for Liga F
+                # Try name fallback for Liga F (mismas variantes canónicas que
+                # la agenda y el refresco de la quiniela).
                 if league_name == "LIGA F":
-                    for name_variant in ("Liga F", "Liga F Moeve", "Primera Division Femenina"):
+                    for name_variant in config.LIGA_F_NAME_VARIANTS:
                         payload = _api_get(
                             "/matches",
                             {"date": date_text, "leagueName": name_variant, "timezone": "Europe/Madrid", "limit": 100},
@@ -302,7 +306,7 @@ def backfill_recent_spanish_matches(days=3):
                         if payload is None:
                             # None = error de red/circuito/cuota, no una fecha
                             # sin partidos: si se marcara la fecha como hecha,
-                            # ese dia perdaria el relleno para siempre.
+                            # ese dia perdería el relleno para siempre.
                             fetch_failed = True
                             continue
                         if payload:

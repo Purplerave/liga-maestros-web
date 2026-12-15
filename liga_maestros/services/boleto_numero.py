@@ -166,3 +166,53 @@ def boleto_url_candidates(jornada, preferred=None):
 def clear_cache():
     """Olvida lo resuelto (tests y recargas de datos en caliente)."""
     _CACHE.clear()
+
+
+# Numero de pagina de quiniela15.com verificado EN CONTENIDO para cada jornada.
+# ``boleto.selae`` y la numeracion real de /resultados-quiniela/N llevan años
+# desalineados (J29 2026/27: selae=30, pagina real 29), asi que el numero solo
+# se considera fiable una vez que una descarga ha cruzado sus quince filas con
+# los equipos de la jornada. Ese numero se guarda aqui para que las pasadas
+# siguientes descarguen una sola pagina en vez de barrer candidatos.
+VERIFIED_PAGES_FILENAME = "BOLETO_PAGINAS_VERIFICADAS.json"
+
+
+def _verified_pages_path():
+    return os.path.join(config.DATA_DIR, VERIFIED_PAGES_FILENAME)
+
+
+def load_verified_boleto_page(jornada):
+    """Pagina de resultados verificada para la jornada, si la hay. Nunca lanza."""
+    try:
+        key = str(int(jornada))
+    except (TypeError, ValueError):
+        return None
+    data = _read_json(_verified_pages_path())
+    if not isinstance(data, dict):
+        return None
+    return _validate(data.get(key))
+
+
+def save_verified_boleto_page(jornada, page):
+    """Recordar que la jornada publica sus resultados en ``page``. Nunca lanza."""
+    try:
+        key = str(int(jornada))
+        number = _validate(page)
+    except (TypeError, ValueError):
+        return False
+    if not number:
+        return False
+    data = _read_json(_verified_pages_path())
+    if not isinstance(data, dict):
+        data = {}
+    if data.get(key) == number:
+        return True
+    data[key] = number
+    tmp_path = f"{_verified_pages_path()}.tmp"
+    try:
+        with open(tmp_path, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False)
+        os.replace(tmp_path, _verified_pages_path())
+        return True
+    except OSError:
+        return False
