@@ -26,7 +26,6 @@ from SCRAPE_QUINIELA15_DIRECTO import (  # noqa: E402
 # scrape_verified() elige la pagina de quiniela15.com cuyo contenido cruza
 # con los equipos de la jornada (la CLI ``scrape`` plana sigue existiendo
 # en el modulo del scraper para uso manual).
-
 import config  # noqa: E402
 from liga_maestros import utils  # noqa: E402
 from liga_maestros.db.connection import get_db  # noqa: E402
