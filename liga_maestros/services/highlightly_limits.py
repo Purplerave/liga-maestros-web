@@ -171,7 +171,7 @@ def reserve_highlightly_calls(count=1):
         conn.execute(
             """
             INSERT OR IGNORE INTO api_usage_daily (service, date, calls, updated_at)
-            VALUES (?, ?, ?, ?)
+            VALUES (?, ?, 0, ?)
         """,
             ("highlightly", today, now),
         )
