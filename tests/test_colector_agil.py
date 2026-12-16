@@ -153,7 +153,9 @@ def _parchear_pasada(monkeypatch, ventana, orden, health):
         "write_health",
         lambda status, window=None, error=None, metrics=None: health.append(status),
     )
-    monkeypatch.setattr(collector, "get_highlightly_usage", lambda: {"calls": 0, "limit": 7500, "usable_remaining": 7500})
+    monkeypatch.setattr(
+        collector, "get_highlightly_usage", lambda: {"calls": 0, "limit": 7500, "usable_remaining": 7500}
+    )
     monkeypatch.setattr(collector, "log_line", lambda message: None)
     monkeypatch.setattr(collector, "HIGHLIGHTLY_REFRESH_ENABLED", False)
 
