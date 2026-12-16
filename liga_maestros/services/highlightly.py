@@ -181,6 +181,28 @@ def _remember_liga_f_variant(variant, worked):
             _liga_f_variant_state["working"] = None
 
 
+def next_liga_f_variant():
+    """Variante de nombre a probar en la siguiente consulta explicita de Liga F.
+
+    API publica para la agenda diaria y el backfill: comparten la misma
+    variante sticky que el refresco de la quiniela, de modo que la que
+    funciona se descubre una sola vez en toda la app y no una vez por modulo
+    (probar las cuatro variantes en cada fetch de agenda quemaba hasta cuatro
+    llamadas por fetch cuando el ID de temporada no responde).
+    """
+    return _next_liga_f_variant()
+
+
+def remember_working_liga_f_variant(variant, worked):
+    """Fija (o suelta) la variante que responde con datos del proveedor.
+
+    Con ``worked=False`` por un ERROR de red/circuito/cuota (payload ``None``)
+    no llamar: solo juzga respuestas limpias del proveedor (lista vacia o con
+    datos), para no soltar la variante fija por un fallo transitorio.
+    """
+    _remember_liga_f_variant(variant, worked)
+
+
 def resolve_jornada(conn, jornada=None):
     raw = str(jornada or "").strip()
     if raw.isdigit():
@@ -831,6 +853,46 @@ def refresh_current_matches_from_highlightly(force=False, jornada=None):
                             decision["reason"],
                         )
                         continue
+
+                # Guardia anti-parpadeo: un snapshot SIN marcador nunca borra
+                # un resultado ya escrito. El feed a veces devuelve el partido
+                # unos segundos sin "score.current"; escribirlo era poner la
+                # fila a NULL y perder el ultimo marcador bueno.
+                if (
+                    home_goals is None
+                    and away_goals is None
+                    and row["goles_local"] is not None
+                    and row["goles_visitante"] is not None
+                ):
+                    logger.warning(
+                        "Snapshot sin marcador descartado (se conserva %s-%s) j=%s partido=%s",
+                        row["goles_local"],
+                        row["goles_visitante"],
+                        target_jornada,
+                        row["partido_id"],
+                    )
+                    continue
+
+                # Sin cambios no hay UPDATE real. Antes cada pasada reescribia
+                # las 15 filas aunque nada variara: churn de SQLite cada 60s,
+                # contador `updates` siempre inflado y chequeo de porra en cada
+                # pasada aunque no hubiera resultado nuevo.
+                unchanged = (
+                    row["goles_local"] == home_goals
+                    and row["goles_visitante"] == away_goals
+                    and str(row["status"] or "").upper() == str(status or "").upper()
+                    and str(row["minuto"] or "") == str(minute or "")
+                )
+                if unchanged:
+                    # Las filas en juego siguen refrescando su marca de frescura
+                    # (la regla de cierre por 30 minutos sin novedades depende
+                    # de ella); las confirmadas no la necesitan.
+                    if is_live_status(status):
+                        conn.execute(
+                            "UPDATE resultados SET updated_at = ? WHERE jornada = ? AND partido_id = ?",
+                            (stamp, target_jornada, row["partido_id"]),
+                        )
+                    continue
 
                 signo = signo_for_match(row["partido_id"], home_goals, away_goals)
                 conn.execute(

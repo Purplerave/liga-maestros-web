@@ -155,19 +155,6 @@ def parse_events(detail_row):
     return groups
 
 
-def parse_probs(detail_row):
-    tables = []
-    for table in detail_row.find_all("table"):
-        rows = []
-        for tr in table.find_all("tr"):
-            cells = [clean(td.get_text(" ", strip=True)) for td in tr.find_all(["td", "th"])]
-            if cells:
-                rows.append(cells)
-        if rows:
-            tables.append(rows)
-    return tables
-
-
 def parse_main_row(row):
     number_cell = row.select_one("td.tnum")
     if not number_cell:
@@ -214,11 +201,10 @@ def parse_main_row(row):
         "events": [],
         "referee": "",
         "coaches": "",
-        "probability_tables": [],
     }
 
 
-def scrape(jornada, boleto=None):
+def scrape(jornada, boleto=None, attempts=3):
     # La jornada interna de la app NO tiene por que coincidir con el numero de
     # pagina de quiniela15.com: en la temporada 2026/27 la J17 se juega con el
     # boleto SELAE 18 y la J29 con el boleto SELAE 30, pero la tabla de
@@ -235,7 +221,7 @@ def scrape(jornada, boleto=None):
         boleto = None
     boleto = boleto or resolve_boleto_number(jornada) or int(jornada)
     url = f"https://www.quiniela15.com/resultados-quiniela/{boleto}"
-    response = fetch_page(url)
+    response = fetch_page(url, attempts=attempts)
     soup = BeautifulSoup(response.text, "html.parser")
 
     by_id = {}
@@ -288,7 +274,6 @@ def scrape(jornada, boleto=None):
             "events": parse_events(detail),
             "referee": referee,
             "coaches": coaches,
-            "probability_tables": parse_probs(detail),
             "source": url,
         }
     for item in by_id.values():
@@ -356,7 +341,11 @@ def scrape_verified(jornada, expected_pairs=None, max_candidates=4):
     best = None  # (score, payload)
     for number in candidates:
         try:
-            payload = scrape(jornada, boleto=number)
+            # 2 intentos por candidato: el barrido en si ya es la red de
+            # seguridad (el siguiente candidato es una alternativa), y con
+            # 3 intentos x 25 s de timeout por candidato el peor caso
+            # bloqueaba la pasada del colector ~5 minutos.
+            payload = scrape(jornada, boleto=number, attempts=2)
         except requests.RequestException:
             continue
         rows = payload.get("matches") or []
@@ -371,6 +360,15 @@ def scrape_verified(jornada, expected_pairs=None, max_candidates=4):
             return payload
         if best is None or (score, complete) > (best[0], best[2]):
             best = (score, payload, complete)
+        if not expected_pairs and complete:
+            # Sin pares de referencia (jornada aun sin sembrar y sin scrape
+            # versionado: justo el caso de las primeras jornadas de temporada)
+            # no hay cruce posible y TODAS las paginas puntuan 0, asi que el
+            # barrido seguia hasta el ultimo candidato en cada pasada: hasta
+            # 4 descargas sin criterio de eleccion colgando el colector. La
+            # primera pagina completa vale lo mismo que cualquiera; la
+            # escritura por fila sigue protegida por su propio cruce.
+            break
         if preferred is not None and number == preferred and best[2]:
             # La pagina preferida ya trae las quince filas: no barrer mas,
             # su cruce por fila en la escritura es el que decide.

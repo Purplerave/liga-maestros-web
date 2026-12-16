@@ -28,6 +28,7 @@ import config
 
 from ..middleware.json_lock import update_json_list_by_id_locked
 from ..utils import highlightly_match_to_panel
+from .highlightly import next_liga_f_variant, remember_working_liga_f_variant
 from .highlightly_limits import (
     get_highlightly_circuit,
     record_highlightly_failure,
@@ -110,8 +111,13 @@ def _api_get(path, params):
         return None
 
 
-def fetch_today_agenda(date_text=None):
-    """Fetch today's fixtures for every followed league (1 call per league)."""
+def fetch_today_agenda(date_text=None, only_leagues=None):
+    """Fetch today's fixtures for every followed league (1 call per league).
+
+    Con ``only_leagues`` (nombres en mayusculas) se consulta SOLO esas ligas:
+    el refresco en directo no necesita re-preguntar por una liga cuyos
+    partidos de hoy ya estan todos terminados en el panel.
+    """
     date_text = date_text or today_madrid()
     matches = []
     allowed = {
@@ -122,9 +128,12 @@ def fetch_today_agenda(date_text=None):
         "PRIMERA DIVISION FEMENINA",
         "LIGA F FEMENINA",
     }
+    only = {str(name).upper() for name in only_leagues} if only_leagues is not None else None
     seen_league_ids = set()
     for league_name, league_id in config.HIGHLIGHTLY_LEAGUES.items():
         if league_name not in config.STANDINGS_LEAGUES and league_name.upper() not in allowed:
+            continue
+        if only is not None and league_name.upper() not in only:
             continue
         # Las cuatro entradas de Liga F comparten uno o dos IDs: sin este
         # control la agenda gastaba hasta tres llamadas identicas (mas sus
@@ -141,15 +150,22 @@ def fetch_today_agenda(date_text=None):
         # que el refresco de la quiniela (config.LIGA_F_NAME_VARIANTS): la
         # temporada 2026/27 responde a "Primera División Femenina" (con
         # tilde) y sin esa variante la agenda diaria perdía la Liga F entera.
+        # UNA variante por fetch (la sticky compartida con la quiniela):
+        # recorrer las cuatro en cada fetch quemaba hasta 4 llamadas cada 15
+        # minutos (~380 al dia) cuando el ID de temporada responde vacio, que
+        # es justamente el caso 2026/27.
         if (payload is None or not payload.get("data")) and league_name.upper() in allowed:
-            for name_variant in config.LIGA_F_NAME_VARIANTS:
-                fb = _api_get(
-                    "/matches",
-                    {"date": date_text, "leagueName": name_variant, "timezone": "Europe/Madrid", "limit": 100},
-                )
-                if fb and fb.get("data"):
-                    payload = fb
-                    break
+            variant = next_liga_f_variant()
+            fb = _api_get(
+                "/matches",
+                {"date": date_text, "leagueName": variant, "timezone": "Europe/Madrid", "limit": 100},
+            )
+            if fb is not None:
+                # Solo juzga respuestas limpias: un error de red/circuito/cuota
+                # (None) no debe soltar la variante que si funciona.
+                remember_working_liga_f_variant(variant, bool(fb.get("data")))
+            if fb and fb.get("data"):
+                payload = fb
         if payload is None:
             continue
         for match in payload.get("data", []):
@@ -254,13 +270,47 @@ def any_live_window_open(agenda=None):
     return False
 
 
+def _leagues_with_unfinished_matches():
+    """Ligas de la agenda de hoy con algun partido no FINISHED en el panel.
+
+    Devuelve ``None`` cuando el panel no se puede leer (el llamador consulta
+    todas las ligas: caso seguro). Un partido que el panel aun no conoce
+    (recien entrado en la agenda) tambien obliga a consultar su liga: es
+    exactamente el partido que se acaba de sentar y necesita su primer
+    refresco. Con esto el tick en directo deja de gastar una llamada por
+    liga (~5-6) cuando solo queda una jugando: las ligas ya terminadas no
+    cambian de estado.
+    """
+    agenda = _load_json(_agenda_path(today_madrid()), None)
+    if not agenda or not agenda.get("matches"):
+        return None
+    panel = _load_json(os.path.join(config.DATA_DIR, "LIVE_ALL_MATCHES_V3.json"), None)
+    if not isinstance(panel, list):
+        return None
+    panel_index = {
+        str(entry.get("id")): entry for entry in panel if isinstance(entry, dict) and entry.get("id") is not None
+    }
+    pendientes = set()
+    for match in agenda.get("matches", []):
+        league = str(match.get("league") or "").upper()
+        entry = panel_index.get(str(match.get("id")))
+        if entry is None or str(entry.get("status") or "").upper() != "FINISHED":
+            pendientes.add(league)
+    return pendientes
+
+
 def refresh_live_scores():
     """Refresh today's scores for all followed leagues into the live panel.
 
-    Costs 1 call per league. Also detects newly finished matches and archives
-    their statistics.
+    Costs 1 call per league STILL unresolved (ligas con todos sus partidos de
+    hoy ya FINISHED en el panel se saltan: su estado no puede cambiar).
+    Also detects newly finished matches and archives their statistics.
     """
-    matches = fetch_today_agenda(today_madrid())
+    pendientes = _leagues_with_unfinished_matches()
+    if pendientes is not None and not pendientes:
+        # Todo el dia confirmado segun el panel: cero llamadas.
+        return 0
+    matches = fetch_today_agenda(today_madrid(), only_leagues=pendientes)
     if not matches:
         return 0
     panel_matches = [highlightly_match_to_panel(match) for match in matches if match.get("id")]
@@ -295,27 +345,29 @@ def backfill_recent_spanish_matches(days=3):
         for league_name in ("LA LIGA", "SEGUNDA DIVISION", "LIGA F"):
             league_id = config.HIGHLIGHTLY_LEAGUES.get(league_name)
             if not league_id:
-                # Try name fallback for Liga F (mismas variantes canónicas que
-                # la agenda y el refresco de la quiniela).
+                # Try name fallback for Liga F (misma variante sticky que la
+                # agenda y el refresco de la quiniela; UNA consulta por fecha,
+                # no las cuatro variantes seguidas).
                 if league_name == "LIGA F":
-                    for name_variant in config.LIGA_F_NAME_VARIANTS:
-                        payload = _api_get(
-                            "/matches",
-                            {"date": date_text, "leagueName": name_variant, "timezone": "Europe/Madrid", "limit": 100},
-                        )
-                        if payload is None:
-                            # None = error de red/circuito/cuota, no una fecha
-                            # sin partidos: si se marcara la fecha como hecha,
-                            # ese dia perdería el relleno para siempre.
-                            fetch_failed = True
-                            continue
-                        if payload:
-                            for match in payload.get("data", []):
-                                description = str((match.get("state") or {}).get("description") or "").upper()
-                                if not description.startswith("FINISHED") and description not in ("FT", "FULL TIME"):
-                                    continue
-                                match["_competition_name"] = league_name
-                                day_matches.append(match)
+                    variant = next_liga_f_variant()
+                    payload = _api_get(
+                        "/matches",
+                        {"date": date_text, "leagueName": variant, "timezone": "Europe/Madrid", "limit": 100},
+                    )
+                    if payload is not None:
+                        remember_working_liga_f_variant(variant, bool(payload.get("data")))
+                    if payload is None:
+                        # None = error de red/circuito/cuota, no una fecha
+                        # sin partidos: si se marcara la fecha como hecha,
+                        # ese dia perdería el relleno para siempre.
+                        fetch_failed = True
+                    elif payload.get("data"):
+                        for match in payload.get("data", []):
+                            description = str((match.get("state") or {}).get("description") or "").upper()
+                            if not description.startswith("FINISHED") and description not in ("FT", "FULL TIME"):
+                                continue
+                            match["_competition_name"] = league_name
+                            day_matches.append(match)
                     continue
                 continue
             payload = _api_get(
