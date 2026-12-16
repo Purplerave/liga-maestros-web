@@ -1,5 +1,6 @@
 """Build predictions, La Pena consensus and ranking payloads."""
 
+import copy
 import json
 import os
 import sqlite3
@@ -16,6 +17,11 @@ from ...services.teams import (
     prediction_source_priority,
     signo_desde_goles,
 )
+
+# Memo del ranking por la huella de sus fuentes (ver _build_ranking). Una sola
+# entrada: la peticion siempre pregunta por la jornada activa y, cuando cambia,
+# las filas cambian con ella.
+_RANKING_CACHE = {"key": None, "data": None}
 
 
 def build_predictions_payload(conn, jornada, current_user_id=None, reveal_all=False):
@@ -319,8 +325,18 @@ def _filter_public_predictions(preds, participant_contract, current_user_id=None
 
 
 def _build_ranking(conn, jornada):
+    """Ranking historico de la temporada por participante canonico.
+
+    Es el calculo mas caro de /api/liga/data: recorre TODA la tabla de
+    predicciones de la temporada (varias decenas de miles de filas) en cada
+    peticion. Como solo depende de esas filas, de los resultados y del bonus de
+    porra, se memoiza por la huella de sus fuentes: mientras nadie firme ni
+    cambie un resultado, los polls repiten el ranking sin recalcularlo. La
+    huella se toma sobre las MISMAS filas leidas, asi que cualquier alta,
+    borrado o edicion (el guardado hace DELETE+INSERT, con rowids nuevos)
+    invalida la cache de forma automatica.
+    """
     final_res_map, current_res_map = _build_result_maps(conn, jornada)
-    ranking = {}
     all_preds = conn.execute(
         f"""
         SELECT rowid AS pred_rowid, user_id, jornada, partido_id, signo
@@ -328,39 +344,59 @@ def _build_ranking(conn, jornada):
         WHERE {current_season_sql("jornada")}
     """
     ).fetchall()
+    bonus_rows = _fetch_bonus_rows(conn)
+
+    cache_key = (
+        str(jornada),
+        hash(tuple(tuple(row) for row in all_preds)),
+        hash(tuple(sorted(final_res_map.items()))),
+        hash(tuple(sorted(current_res_map.items()))),
+        hash(tuple(tuple(row) for row in bonus_rows)),
+    )
+    if _RANKING_CACHE["key"] == cache_key and _RANKING_CACHE["data"] is not None:
+        return copy.deepcopy(_RANKING_CACHE["data"])
+
+    ranking = {}
+    jornada_text = str(jornada)
+    # Copia plana en tuplas: orden barato y sin volver a mirar las Row de
+    # sqlite por clave dentro del bucle.
+    flat_preds = [
+        (
+            int(pred["pred_rowid"] or 0),
+            str(pred["user_id"] or ""),
+            int(pred["jornada"]),
+            int(pred["partido_id"]),
+            pred["signo"],
+        )
+        for pred in all_preds
+    ]
+    flat_preds.sort(key=lambda row: (row[2], row[3], prediction_source_priority(row[1]), -row[0]))
 
     seen_ranking_predictions = set()
-    ordered_preds = sorted(
-        all_preds,
-        key=lambda p: (
-            int(p["jornada"]),
-            int(p["partido_id"]),
-            prediction_source_priority(p["user_id"]),
-            -int(p["pred_rowid"] or 0),
-        ),
-    )
-    for pred in ordered_preds:
-        uid = canonical_contest_id(pred["user_id"])
-        pred_key = (uid, int(pred["jornada"]), int(pred["partido_id"]))
+    for _rowid, raw_uid, row_jornada, partido_num, signo in flat_preds:
+        uid = canonical_contest_id(raw_uid)
+        pred_key = (uid, row_jornada, partido_num)
         if pred_key in seen_ranking_predictions:
             continue
         seen_ranking_predictions.add(pred_key)
         ranking.setdefault(uid, {"total": 0, "jornada": 0, "jornada_final": 0, "jornada_live": 0})
 
-        key = (int(pred["jornada"]), int(pred["partido_id"]))
+        key = (row_jornada, partido_num)
         final_real = final_res_map.get(key)
         current_real = current_res_map.get(key)
-        if score_prediction(pred["partido_id"], pred["signo"], final_real):
+        if score_prediction(partido_num, signo, final_real):
             ranking[uid]["total"] += 1
-            if str(pred["jornada"]) == str(jornada):
+            if str(row_jornada) == jornada_text:
                 ranking[uid]["jornada_final"] += 1
-        if str(pred["jornada"]) == str(jornada) and score_prediction(pred["partido_id"], pred["signo"], current_real):
+        if str(row_jornada) == jornada_text and score_prediction(partido_num, signo, current_real):
             ranking[uid]["jornada_live"] += 1
 
     for stats in ranking.values():
         stats["jornada"] = stats.get("jornada_live", 0)
 
-    _apply_user_bonus_points(conn, ranking)
+    _apply_user_bonus_rows(ranking, bonus_rows)
+    _RANKING_CACHE["key"] = cache_key
+    _RANKING_CACHE["data"] = copy.deepcopy(ranking)
     return ranking
 
 
@@ -398,12 +434,10 @@ def _build_result_maps(conn, jornada):
     return final_res_map, current_res_map
 
 
-def _apply_user_bonus_points(conn, ranking):
-    # Bonus de la porra acotado a la temporada actual: los puntos del periodo
-    # de pruebas no cuentan en el ranking publicado.
-    extra_points = {}
+def _fetch_bonus_rows(conn):
+    """Filas de bonus de la porra, acotadas a la temporada actual."""
     try:
-        rows = conn.execute(
+        return conn.execute(
             f"""
             SELECT user_id, SUM(puntos) AS pts
             FROM porra_puntos
@@ -412,7 +446,11 @@ def _apply_user_bonus_points(conn, ranking):
             """
         ).fetchall()
     except sqlite3.OperationalError:
-        rows = []
+        return []
+
+
+def _apply_user_bonus_rows(ranking, rows):
+    extra_points = {}
     for row in rows:
         uid = canonical_contest_id(row["user_id"])
         extra_points[uid] = max(int(extra_points.get(uid, 0) or 0), int(row["pts"] or 0))
@@ -423,3 +461,9 @@ def _apply_user_bonus_points(conn, ranking):
         else:
             ranking[uid]["bonus"] = points
             ranking[uid]["total"] += points
+
+
+def _apply_user_bonus_points(conn, ranking):
+    # Bonus de la porra acotado a la temporada actual: los puntos del periodo
+    # de pruebas no cuentan en el ranking publicado.
+    _apply_user_bonus_rows(ranking, _fetch_bonus_rows(conn))

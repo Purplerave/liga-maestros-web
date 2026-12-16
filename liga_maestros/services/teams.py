@@ -2,6 +2,7 @@
 
 import os
 import re
+from functools import lru_cache
 
 import config
 
@@ -57,41 +58,40 @@ def public_contest_name(uid, users):
     return str(uid or "").split("@")[0][:16].upper()
 
 
-def canonical_contest_id(uid):
-    value = str(uid or "").strip()
-    low = value.lower()
-    if low in ("v260_omnisciente", "programa"):
-        return "programa"
-    pena_aliases = {
-        "manus_j9": "manus",
-        "deepseek": "chipi",
-        "chipi": "chipi",
-        "glm5": "geli",
-        "geli_glm5": "geli",
-        "geli": "geli",
-        "perplexity": "pepe",
-        "pepe": "pepe",
-        "meta": "profe",
-        "profe_llama": "profe",
-        "profe": "profe",
-        "mistral": "fortu",
-        "fortu": "fortu",
-        "qwen": "oraculo",
-        "gwen": "oraculo",
-        "oraculo": "oraculo",
-        "ernie": "fistro",
-        "ernie_ai": "fistro",
-        "manus_ai": "fistro",
-        "manusai": "fistro",
-        "fistro": "fistro",
-        "kimi": "sesudo",
-        "sesudo": "sesudo",
-        "luzia": "luzia",
-        "jimmy": "jimmy",
-    }
-    if low in pena_aliases:
-        return pena_aliases[low]
-    if low in (
+# Tablas de identidad de participantes. Son inmutables y se consultan miles de
+# veces por peticion (el ranking de la temporada entera pasa por aqui), asi que
+# viven a nivel de modulo: antes se reconstruian como literales en cada llamada
+# y eso era la mayor parte del CPU de /api/liga/data.
+_PROGRAMA_ALIASES = frozenset({"v260_omnisciente", "programa"})
+_PENA_ALIASES = {
+    "manus_j9": "manus",
+    "deepseek": "chipi",
+    "chipi": "chipi",
+    "glm5": "geli",
+    "geli_glm5": "geli",
+    "geli": "geli",
+    "perplexity": "pepe",
+    "pepe": "pepe",
+    "meta": "profe",
+    "profe_llama": "profe",
+    "profe": "profe",
+    "mistral": "fortu",
+    "fortu": "fortu",
+    "qwen": "oraculo",
+    "gwen": "oraculo",
+    "oraculo": "oraculo",
+    "ernie": "fistro",
+    "ernie_ai": "fistro",
+    "manus_ai": "fistro",
+    "manusai": "fistro",
+    "fistro": "fistro",
+    "kimi": "sesudo",
+    "sesudo": "sesudo",
+    "luzia": "luzia",
+    "jimmy": "jimmy",
+}
+_KNOWN_CONTEST_IDS = frozenset(
+    {
         "gemini",
         "grok",
         "claude",
@@ -118,9 +118,28 @@ def canonical_contest_id(uid):
         "luna",
         "erniebot",
         "falcon",
-    ):
+    }
+)
+
+
+@lru_cache(maxsize=8192)
+def _canonical_contest_id_cached(value):
+    """Canonico de un id ya normalizado (strip). Funcion pura; memoizada."""
+    low = value.lower()
+    if low in _PROGRAMA_ALIASES:
+        return "programa"
+    mapped = _PENA_ALIASES.get(low)
+    if mapped is not None:
+        return mapped
+    if low in _KNOWN_CONTEST_IDS:
         return low
+    # Sin alias se conserva la forma original (strip): es la clave con la que
+    # se publica al usuario en ranking y predicciones.
     return value
+
+
+def canonical_contest_id(uid):
+    return _canonical_contest_id_cached(str(uid or "").strip())
 
 
 def contest_aliases_for_uid(uid):
@@ -145,14 +164,18 @@ def contest_aliases_for_uid(uid):
     return sorted(alias for alias in aliases if alias)
 
 
-def prediction_source_priority(uid):
-    low = str(uid or "").strip().lower()
+@lru_cache(maxsize=8192)
+def _prediction_source_priority_cached(low):
+    """Prioridad de desempate de un id ya normalizado (strip + lower)."""
     if low == "programa":
         return 0
     if low == "v260_omnisciente":
         return 1
-    canonical = canonical_contest_id(low)
-    return 0 if low == canonical else 1
+    return 0 if low == _canonical_contest_id_cached(low) else 1
+
+
+def prediction_source_priority(uid):
+    return _prediction_source_priority_cached(str(uid or "").strip().lower())
 
 
 def is_scored_status(status):
