@@ -407,15 +407,54 @@ def choose_refresh_window(conn, jornada=None):
     if jornada:
         return compute_refresh_window(conn, jornada)
 
-    jornadas = [
+    # Prefiltro por contenido: solo las jornadas con ALGUNA fila sin
+    # confirmar (status no final o goles a NULL) pueden tener una ventana
+    # activa. Calcular la ventana de TODAS las jornadas de la BD (~100 entre
+    # la temporada en curso y el historico de pruebas) en cada pasada eran
+    # >100 SELECT por minuto que no aportaban informacion nueva. El resto del
+    # historico lo cubre la red de seguridad del catch-up multi-jornada
+    # (overdue_catchup_jornadas, max 2 por pasada).
+    _FINAL_SQL_STATUSES = (
+        "FT",
+        "FINISHED",
+        "TERMINADO",
+        "AET",
+        "PEN",
+        "AWARDED",
+        "FINISHED AFTER EXTRA TIME",
+        "FINISHED AFTER PENALTIES",
+    )
+    placeholders = ",".join("?" for _ in _FINAL_SQL_STATUSES)
+    candidates = [
         row[0]
-        for row in conn.execute("SELECT DISTINCT jornada FROM resultados ORDER BY jornada DESC").fetchall()
-        if row[0] is not None
+        for row in conn.execute(
+            f"""
+            SELECT DISTINCT jornada FROM resultados
+            WHERE jornada IS NOT NULL AND NOT (
+                UPPER(COALESCE(status, '')) IN ({placeholders})
+                AND goles_local IS NOT NULL AND goles_visitante IS NOT NULL
+            )
+            ORDER BY jornada DESC
+            LIMIT 8
+            """,  # noqa: S608 - placeholders de una lista local de estados, nunca entrada externa
+            _FINAL_SQL_STATUSES,
+        ).fetchall()
     ]
-    if not jornadas:
+    if not candidates:
+        # Todo confirmado (sin filas pendientes en toda la BD): la ventana de
+        # la jornada activa sigue siendo util para que el caller conozca el
+        # next_kickoff de la jornada recien sembrada y duerma hasta ella.
+        try:
+            from liga_maestros.services.jornada import resolve_active_jornada
+
+            activa = resolve_active_jornada(conn)
+        except Exception:
+            activa = None
+        if activa:
+            return compute_refresh_window(conn, activa)
         return {"enabled": False, "reason": "sin_jornada"}
 
-    windows = [compute_refresh_window(conn, jornada_id) for jornada_id in jornadas]
+    windows = [compute_refresh_window(conn, jornada_id) for jornada_id in candidates]
     enabled = [w for w in windows if w.get("enabled")]
     if enabled:
         return sorted(
@@ -880,7 +919,7 @@ def run_once(force=False, q15=True, jornada=None, highlightly_interval=60):
     log_line(
         f"updates={updates} live={window.get('live_now')} "
         f"calls={usage.get('calls')}/{usage.get('limit')} "
-        f"usable={usage.get('usable_remaining')} "
+        f"usable={usage.get("usable_remaining")} "
         f"q15={q15_matches}"
     )
     stuck_live = detect_stuck_live_matches(window.get("jornada") or jornada)
