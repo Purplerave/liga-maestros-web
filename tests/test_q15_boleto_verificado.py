@@ -118,7 +118,7 @@ def entorno(tmp_path, monkeypatch):
     boleto_numero.clear_cache()
     descargas = []
 
-    def fake_scrape(jornada, boleto=None):
+    def fake_scrape(jornada, boleto=None, attempts=3):
         try:
             boleto = int(boleto)
         except (TypeError, ValueError):
@@ -172,7 +172,7 @@ def test_sin_pagina_que_cruce_se_devuelve_la_mejor_y_no_se_recordar(entorno, mon
     # umbral: se devuelve la de mayor puntuacion y no se fija ningun numero.
     filas_raras = {num: (f"Equipo X{num}", f"Equipo Y{num}") for num in range(1, 16)}
 
-    def fake_scrape(jornada, boleto=None):
+    def fake_scrape(jornada, boleto=None, attempts=3):
         boleto = int(boleto or boleto_numero.resolve_boleto_number(jornada) or jornada)
         return _payload_pagina(jornada, boleto, filas_raras)
 
