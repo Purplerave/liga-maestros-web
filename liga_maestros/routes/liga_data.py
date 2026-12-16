@@ -505,9 +505,12 @@ def get_liga_data():
         if schema_error:
             logger.info("api_liga_data served with schema drift: %s", schema_error)
 
-        # ETag support
-        response_json = jsonify(validated).get_data(as_text=True)
-        etag = _etag_for(response_json)
+        # ETag support. Se serializa UNA sola vez y ese cuerpo sirve tanto para
+        # calcular el ETag como para responder: antes `jsonify` recorría el
+        # payload completo dos veces por petición (una para el hash y otra para
+        # la respuesta).
+        resp = jsonify(validated)
+        etag = _etag_for(resp.get_data(as_text=True))
         # Esta respuesta es POR USUARIO: `ticket_guardado`, `is_locked`,
         # `predicciones_actuales` e `is_admin` dependen de la sesion. Servirla con
         # `public` hacia que un CDN o un proxy compartido guardara el body y se lo
@@ -523,7 +526,6 @@ def get_liga_data():
             resp.headers["Vary"] = "Cookie"
             return resp
 
-        resp = jsonify(validated)
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "private, no-cache, must-revalidate"
         resp.headers["Vary"] = "Cookie"

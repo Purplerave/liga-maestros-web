@@ -25,12 +25,31 @@ class RefreshResult(list):
         self.failures = []
 
 
+# Memo del ultimo MULTI_STANDINGS.json leido: (sello del fichero, texto). Este
+# snapshot se lee en cada peticion de /api/liga/data; el texto cacheado evita
+# releerlo del disco y el parseo por llamada devuelve copias frescas (los
+# llamantes filtran y reutilizan los dicts de cada liga).
+_MULTI_STANDINGS_TEXT_CACHE = {"stamp": None, "text": None}
+
+
 def _load_cache():
     if not os.path.exists(CACHE_PATH):
         return None
     try:
-        with open(CACHE_PATH, encoding="utf-8") as f:
-            data = json.load(f)
+        stat = os.stat(CACHE_PATH)
+        stamp = (stat.st_mtime_ns, stat.st_size)
+    except OSError:
+        return None
+    cache = _MULTI_STANDINGS_TEXT_CACHE
+    if cache["stamp"] != stamp or cache["text"] is None:
+        try:
+            with open(CACHE_PATH, encoding="utf-8") as f:
+                cache["text"] = f.read()
+            cache["stamp"] = stamp
+        except Exception:
+            return None
+    try:
+        data = json.loads(cache["text"])
         return data.get("leagues", [])
     except Exception:
         return None
