@@ -1,0 +1,198 @@
+{
+  "jornada": 30,
+  "temporada": "2026-2027",
+  "cierre": "2026-12-19T14:00:00",
+  "fuente": "Boleto SELAE 31 (19-21/12/2026) facilitado por Pablo; correspondencia interna de la Liga de Maestros J30 (SELAE 31). Cierre verificado en Loterias el 18/12/2026.",
+  "boleto": {
+    "nombre": "SELAE 31",
+    "selae": 31,
+    "jornada": 30,
+    "temporada": "2627",
+    "cierre": "2026-12-19T14:00:00"
+  },
+  "horarios": {
+    "1": {
+      "fecha": "2026-12-19",
+      "hora": "14:00"
+    },
+    "2": {
+      "fecha": "2026-12-19",
+      "hora": "16:15"
+    },
+    "3": {
+      "fecha": "2026-12-19",
+      "hora": "18:30"
+    },
+    "4": {
+      "fecha": "2026-12-19",
+      "hora": "21:00"
+    },
+    "5": {
+      "fecha": "2026-12-20",
+      "hora": "14:00"
+    },
+    "6": {
+      "fecha": "2026-12-20",
+      "hora": "16:15"
+    },
+    "7": {
+      "fecha": "2026-12-20",
+      "hora": "18:30"
+    },
+    "8": {
+      "fecha": "2026-12-20",
+      "hora": "21:00"
+    },
+    "9": {
+      "fecha": "2026-12-19",
+      "hora": "18:30"
+    },
+    "10": {
+      "fecha": "2026-12-20",
+      "hora": "21:00"
+    },
+    "11": {
+      "fecha": "2026-12-19",
+      "hora": "16:15"
+    },
+    "12": {
+      "fecha": "2026-12-19",
+      "hora": "14:00"
+    },
+    "13": {
+      "fecha": "2026-12-20",
+      "hora": "18:30"
+    },
+    "14": {
+      "fecha": "2026-12-20",
+      "hora": "16:15"
+    },
+    "15": {
+      "fecha": "2026-12-21",
+      "hora": "21:00"
+    }
+  },
+  "partidos": [
+    {
+      "num": 1,
+      "local": "Sevilla",
+      "visitante": "Racing de Santander",
+      "fecha": "2026-12-19",
+      "hora": "14:00",
+      "division": "primera"
+    },
+    {
+      "num": 2,
+      "local": "Valencia",
+      "visitante": "Espanyol",
+      "fecha": "2026-12-19",
+      "hora": "16:15",
+      "division": "primera"
+    },
+    {
+      "num": 3,
+      "local": "Osasuna",
+      "visitante": "Villarreal",
+      "fecha": "2026-12-19",
+      "hora": "18:30",
+      "division": "primera"
+    },
+    {
+      "num": 4,
+      "local": "Barcelona",
+      "visitante": "Real Sociedad",
+      "fecha": "2026-12-19",
+      "hora": "21:00",
+      "division": "primera"
+    },
+    {
+      "num": 5,
+      "local": "Rayo Vallecano",
+      "visitante": "Málaga",
+      "fecha": "2026-12-20",
+      "hora": "14:00",
+      "division": "primera"
+    },
+    {
+      "num": 6,
+      "local": "Celta",
+      "visitante": "Atlético de Madrid",
+      "fecha": "2026-12-20",
+      "hora": "16:15",
+      "division": "primera"
+    },
+    {
+      "num": 7,
+      "local": "Alavés",
+      "visitante": "Elche",
+      "fecha": "2026-12-20",
+      "hora": "18:30",
+      "division": "primera"
+    },
+    {
+      "num": 8,
+      "local": "Deportivo",
+      "visitante": "Real Madrid",
+      "fecha": "2026-12-20",
+      "hora": "21:00",
+      "division": "primera"
+    },
+    {
+      "num": 9,
+      "local": "Burgos",
+      "visitante": "Girona",
+      "fecha": "2026-12-19",
+      "hora": "18:30",
+      "division": "segunda"
+    },
+    {
+      "num": 10,
+      "local": "Castellón",
+      "visitante": "Granada",
+      "fecha": "2026-12-20",
+      "hora": "21:00",
+      "division": "segunda"
+    },
+    {
+      "num": 11,
+      "local": "Ceuta",
+      "visitante": "Eibar",
+      "fecha": "2026-12-19",
+      "hora": "16:15",
+      "division": "segunda"
+    },
+    {
+      "num": 12,
+      "local": "Sabadell",
+      "visitante": "Las Palmas",
+      "fecha": "2026-12-19",
+      "hora": "14:00",
+      "division": "segunda"
+    },
+    {
+      "num": 13,
+      "local": "Sporting Gijón",
+      "visitante": "Leganés",
+      "fecha": "2026-12-20",
+      "hora": "18:30",
+      "division": "segunda"
+    },
+    {
+      "num": 14,
+      "local": "Tenerife",
+      "visitante": "Real Oviedo",
+      "fecha": "2026-12-20",
+      "hora": "16:15",
+      "division": "segunda"
+    },
+    {
+      "num": 15,
+      "local": "Athletic Club",
+      "visitante": "Betis",
+      "fecha": "2026-12-21",
+      "hora": "21:00",
+      "division": "primera",
+      "pleno_al_15": true
+    }
+  ]
+}

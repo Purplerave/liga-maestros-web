@@ -952,6 +952,25 @@ def ensure_jornada_29(conn):
     return updated + imported
 
 
+def ensure_jornada_30(conn):
+    """Publica la J30 interna con el boleto SELAE 31 (19-21/12/2026).
+
+    Fin de semana de liga: ocho partidos de Primera (casillas 1-8), seis de
+    Segunda (9-14) y el pleno al 15 Athletic Club-Betis (lunes 21). Se
+    alimenta del fixture versionado data/quiniela15_J30_scrape.json +
+    data/horarios_J30.json y de las lineas de los 5 + Gemini (invitado) en
+    data/predicciones_J30.json. El pleno del boleto unificado sellado es
+    2-1 (Tecnotron y Gemini; Programa, Grok y Sonia llevan 1-1 y MrPurple
+    1-2). La J30 interna es la SELAE 31: la numeracion interna va una por
+    detras de SELAE desde la Copa.
+    """
+    updated = ensure_jornada_completa(conn, 30)
+    imported = _import_compact_prediction_tickets(conn, 30)
+    if updated or imported:
+        conn.commit()
+    return updated + imported
+
+
 def ensure_jornada_75(conn):
     ensure_jornada_completa(conn, 75, force=True)
     _import_jornada_resultados(conn, 75)
@@ -1117,6 +1136,7 @@ def run_startup_migrations():
             ensure_jornada_24(conn)
             ensure_jornada_26(conn)
             ensure_jornada_29(conn)
+            ensure_jornada_30(conn)
             ensure_votos_pena_table(conn)
             # Red de seguridad: aplica los resultados oficiales de TODAS las
             # jornadas que tengan fichero (incluidas futuras J12+). Es
