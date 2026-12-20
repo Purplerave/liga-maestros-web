@@ -76,11 +76,11 @@ def test_tokens_preload_and_stylesheet_share_version():
     """Con dos versiones distintas el navegador descarga tokens.css dos veces."""
     template = _template()
     preloads = re.findall(r'rel="preload" as="style" href="([^"]+)"', template)
-    tokens_preload = [href for href in preloads if "css/base/tokens.css" in href]
+    tokens_preload = [href for href in preloads if "css/tokens.css" in href]
     assert tokens_preload, "tokens.css debe seguir precargandose"
 
     preload_version = re.search(r"v=assets_v ~ '([^']+)'", tokens_preload[0])
-    sheet_match = re.search(r"filename='css/base/tokens\.css', v=assets_v ~ '([^']+)'", template)
+    sheet_match = re.search(r"filename='css/tokens\.css', v=assets_v ~ '([^']+)'", template)
     assert preload_version and sheet_match
     assert preload_version.group(1) == sheet_match.group(1), (
         f"precarga {preload_version.group(1)} vs hoja {sheet_match.group(1)}: descarga duplicada"

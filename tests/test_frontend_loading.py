@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,34 +31,23 @@ def test_lazy_view_script_files_exist():
         assert (ROOT / asset).is_file()
 
 
-def test_shared_stylesheet_does_not_mix_page_specific_layouts():
+def test_shared_stylesheets_follow_the_design_system():
     template = TEMPLATE.read_text(encoding="utf-8")
-    surface = ROOT / "static" / "css" / "components" / "surface_shape.css"
-
-    assert "css/components/surface_shape.css" in template
-    assert "css/smooth_ui.css" not in template
-    assert not (ROOT / "static" / "css" / "smooth_ui.css").exists()
-    assert not (ROOT / "static" / "css" / "themes" / "cartoon.css").exists()
-    assert ".games-hub-page" not in surface.read_text(encoding="utf-8")
-    assert ".league-tabs" not in surface.read_text(encoding="utf-8")
+    styles = ("tokens.css", "base.css", "layout.css", "components.css")
+    linked = re.findall(r"rel=\"stylesheet\" href=\"[^\n]*?filename='css/([^']+)'", template)
+    assert linked == list(styles)
+    paths = [ROOT / "static" / "css" / name for name in styles]
+    assert all(path.is_file() for path in paths)
+    assert sum(path.stat().st_size for path in paths) <= 45 * 1024
 
 
-def test_masthead_is_the_only_shared_page_geometry_contract():
-    template = TEMPLATE.read_text(encoding="utf-8")
-    masthead = MASTHEAD.read_text(encoding="utf-8")
-    typewriter = TYPEWRITER.read_text(encoding="utf-8")
-    app_shell = APP_SHELL.read_text(encoding="utf-8")
-
-    assert "css/layout/stable_masthead.css" in template
-    assert "css/themes/newspaper/responsive.css" not in template
-    assert not (ROOT / "static" / "css" / "themes" / "newspaper" / "responsive.css").exists()
-    assert ".app-shell" not in typewriter
-    assert ".main-arena" not in typewriter
-    assert "grid-template-columns: 188px" not in app_shell
-    assert "grid-template-columns: 176px" not in app_shell
-    assert "body.quiniela-focus .app-shell" not in app_shell
-    assert "grid-template-rows: 66px 38px minmax(0, 1fr)" in masthead
-    assert "grid-template-rows: 56px 52px 42px minmax(0, 1fr)" in masthead
+def test_masthead_uses_the_shared_layout():
+    layout = (ROOT / "static" / "css" / "layout.css").read_text(encoding="utf-8")
+    components = (ROOT / "static" / "css" / "components.css").read_text(encoding="utf-8")
+    for selector in (".app-shell", ".topbar-shell", ".kk-layout", ".kk-header"):
+        assert selector in layout
+    for selector in (".cx-sv-scroll", ".kk-sign", ".share-sheet"):
+        assert selector in components
 
 
 def test_topbar_does_not_duplicate_the_live_page():

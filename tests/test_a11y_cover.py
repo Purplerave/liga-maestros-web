@@ -69,8 +69,8 @@ def test_cover_version_bumped_after_change():
     template = TEMPLATE.read_text(encoding="utf-8")
     # Tras los cambios, ambos deben apuntar al menos a estos valores (nunca un valor
     # exacto fijo, porque un bump legítimo posterior también debe pasar).
-    assert _cache_bust_version(nav, "cover-page") >= 83
-    assert _cache_bust_version(template, "kawaii") >= 1
+    assert _cache_bust_version(nav, "cover-page") >= 100
+    assert _cache_bust_version(template, "design") >= 1
 
 
 def _regla(css, clase):
@@ -103,7 +103,10 @@ def test_el_logo_de_cabecera_declara_sus_dimensiones():
     """Sin width/height el navegador no puede reservar el hueco (CLS) y, con
     loading="lazy", la imagen visible al cargar se retrasaba en el LCP."""
     template = TEMPLATE.read_text(encoding="utf-8")
-    tag = template[template.index("sidebar-brand-image") :]
-    tag = tag[: tag.index(">")]
-    assert 'width="709"' in tag and 'height="274"' in tag, "faltan las dimensiones intrínsecas del logo"
+    logo = re.search(r'<span class="topbar-logo-badge">\s*<img[^>]*>', template)
+    assert logo, "la topbar debe declarar el escudo como <img>"
+    tag = logo.group(0)
+    assert re.search(r'width="\d+"', tag) and re.search(r'height="\d+"', tag), (
+        "faltan las dimensiones intrínsecas del logo"
+    )
     assert "loading=" not in tag, "una imagen visible al cargar no debe ir con loading=lazy"

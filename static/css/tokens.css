@@ -1,0 +1,41 @@
+@layer tokens {
+:root {
+  color-scheme: light;
+  --bg-canvas: #fff9f2;
+  --bg-surface: #fff;
+  --bg-subtle: #f5efeb;
+  --ink: #50382e;
+  --muted: #715e54;
+  --line: #e6d9d0;
+  --sakura: #f7c6d0;
+  --sakura-ink: #883b54;
+  --matcha: #cbe3c3;
+  --matcha-ink: #285d43;
+  --lavender: #ddd6f3;
+  --sky: #c9e6f0;
+  --sky-ink: #23596b;
+  --danger: #a33342;
+  --focus: #80516e;
+  --text-main: var(--ink);
+  --text-muted: var(--muted);
+  --text-dim: var(--muted);
+  --border-main: var(--line);
+  --accent: var(--sakura-ink);
+  --gold: #986422;
+  --green: var(--matcha-ink);
+  --red: var(--danger);
+  --color-focus: var(--focus);
+  --font-ui: "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-data: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --shadow: 0 4px 16px rgba(92,64,51,.08);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+}
+}

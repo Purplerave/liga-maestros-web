@@ -35,8 +35,10 @@
 
     // Estilos de componentes que no existen en el primer pintado.
     const LATE_STYLES = [
-        ["late-onboarding-styles", versionedAsset("/static/css/onboarding.css", "onboarding-2")],
+        ["late-onboarding-styles", versionedAsset("/static/css/onboarding.css", "onboarding-3")],
         ["late-post-jornada-styles", versionedAsset("/static/css/components/post_jornada.css", "pj-2")],
+        ["late-command-palette-styles", versionedAsset("/static/css/components/command_palette.css", "cmdk-2")],
+        ["late-ux-signals-styles", versionedAsset("/static/css/components/ux_signals.css", "ux-signals-3")],
     ];
 
     // Scripts que la portada no necesita para ser util. El orden importa:

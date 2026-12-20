@@ -32,9 +32,11 @@ NEW_ASSETS = (
     "static/js/sw_register.js",
 )
 
-# Frente 2 (2026-09-14): estos tres no pintan la portada, asi que el shell los
-# carga con late_assets.js en vez de servirlos como etiquetas bloqueantes.
+# Frente 2 (2026-09-14): estos modulos no pintan la portada, asi que el shell
+# los carga con late_assets.js en vez de servirlos como etiquetas bloqueantes.
 LATE_WIRED_ASSETS = (
+    "static/css/components/command_palette.css",
+    "static/css/components/ux_signals.css",
     "static/js/command_palette.js",
     "static/js/ux_signals.js",
     "static/js/sw_register.js",

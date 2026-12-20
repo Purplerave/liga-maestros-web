@@ -1,0 +1,51 @@
+@layer layout {
+.app-shell { max-width: 1480px; margin: 0 auto; padding: 0 clamp(12px, 3vw, 44px) 24px; }
+.header-brand-panel, .newspaper-page-nav, .como-juega { display: none; }
+.topbar-shell { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.topbar-context { flex: 1 1 180px; }
+.topbar-kicker { color: var(--muted); font-size: .75rem; font-weight: 600; }
+.topbar-title { display: flex; align-items: center; gap: 9px; font: 700 1.15rem/1.2 var(--font-display); }
+.topbar-logo-badge { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 12px; background: var(--sakura); color: var(--ink); font-size: .85rem; }
+.topbar-logo-badge i { font-size: .42rem; font-style: normal; }
+.duelo-scorebar { display: flex; align-items: center; gap: 12px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg-surface); }
+.duelo-side { display: grid; justify-items: center; line-height: 1.2; }
+.duelo-label { font-size: .65rem; font-weight: 700; color: var(--muted); }
+.duelo-score { font: 700 1.4rem/1.2 var(--font-display); }
+.duelo-center { display: grid; justify-items: center; color: var(--muted); font: 600 .7rem/1.2 var(--font-data); }
+.duelo-vs { color: var(--sakura-ink); }
+.topbar-filters, .topbar-actions, .user-panel { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.field-group { display: grid; gap: 2px; }
+.field-group label { font-size: .72rem; color: var(--muted); font-weight: 600; }
+.field-group select { padding: 6px 10px; }
+.topbar-progress { display: flex; gap: 6px; align-items: center; font-size: .8rem; }
+.picks-track { width: 48px; height: 6px; border-radius: 10px; background: var(--bg-subtle); overflow: hidden; }
+.picks-track i { display: block; height: 100%; background: var(--matcha-ink); }
+.main-arena, .arena-content, .cx, .kk-page { min-width: 0; }
+.kk-wrap { padding-top: 20px; }
+.kk-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 330px); gap: 20px; align-items: start; }
+.kk-main, .cp-rail { min-width: 0; display: grid; gap: 16px; }
+.kk-header { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: clamp(18px, 3vw, 32px); margin-bottom: 20px; border: 1px solid #e8bec8; border-radius: var(--radius-lg); background: linear-gradient(110deg, #fce4e8, #fff4e6 70%, #e5efdc); box-shadow: var(--shadow); }
+.kk-brand { flex: 1 1 220px; }
+.kk-logo { display: grid; align-content: center; justify-items: center; width: 52px; height: 52px; border-radius: 16px; background: #fff9f2; font: 700 1.3rem/1 var(--font-display); }
+.kk-logo small { font-size: .6rem; }
+.kk-kicker, .kk-card-kicker { font: 700 .7rem/1.3 var(--font-ui); letter-spacing: .12em; color: var(--sakura-ink); }
+.kk-title { font-size: clamp(1.6rem, 3.4vw, 2.8rem); letter-spacing: -.045em; }
+.kk-sub { color: var(--muted); font-size: .95rem; }
+.kk-card, .kk-live-aside { min-width: 0; background: var(--bg-surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); overflow: hidden; }
+.kk-card-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 16px; font-size: 1.2rem; border-bottom: 1px solid var(--line); }
+.kk-card-kicker { flex-basis: 100%; }
+.kk-foot, .site-legal-links { color: var(--muted); font-size: .75rem; padding: 18px 0; }
+.site-legal-links { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+@media (max-width: 900px) {
+  .kk-layout { grid-template-columns: minmax(0, 1fr); }
+  .cp-rail { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); align-items: start; }
+}
+@media (max-width: 600px) {
+  .topbar-shell { gap: 10px; }
+  .topbar-context { flex-basis: 100%; }
+  .topbar-actions { width: 100%; }
+  .kk-wrap { padding-top: 12px; }
+  .kk-header { gap: 8px; margin-bottom: 12px; }
+  .kk-layout, .kk-main, .cp-rail { gap: 12px; }
+}
+}
