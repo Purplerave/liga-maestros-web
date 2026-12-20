@@ -1180,7 +1180,7 @@ function kawaiiCabeceraHtml(jornada, payload) {
     // `#cx-cd` es el nodo que rellena `startCoverCountdown()`: la cuenta atras
     // vuelve a estar viva en la barra de estado en vez de en un panel aparte.
     return `<header class="kk-header">
-            <span class="kk-logo" aria-hidden="true"><img src="${document.querySelector(".topbar-logo-badge img")?.src || "/static/img/liga_maestros_mark.svg"}" width="48" height="48" alt=""></span>
+            <span class="kk-logo" aria-hidden="true"><img src="${document.querySelector?.(".topbar-logo-badge img")?.src || "/static/img/liga_maestros_mark.svg"}" width="48" height="48" alt=""></span>
             <div class="kk-brand">
                 <p class="kk-kicker">LA PEÑA · MAESTROS IA</p>
                 <h1 class="kk-title">La quiniela</h1>

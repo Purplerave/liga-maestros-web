@@ -9,7 +9,12 @@ import requests
 from bs4 import BeautifulSoup
 
 from liga_maestros import utils
-from liga_maestros.services.boleto_numero import resolve_boleto_number
+from liga_maestros.services.boleto_numero import (
+    boleto_url_candidates,
+    load_verified_boleto_page,
+    resolve_boleto_number,
+    save_verified_boleto_page,
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(BASE_DIR, "data")
@@ -150,19 +155,6 @@ def parse_events(detail_row):
     return groups
 
 
-def parse_probs(detail_row):
-    tables = []
-    for table in detail_row.find_all("table"):
-        rows = []
-        for tr in table.find_all("tr"):
-            cells = [clean(td.get_text(" ", strip=True)) for td in tr.find_all(["td", "th"])]
-            if cells:
-                rows.append(cells)
-        if rows:
-            tables.append(rows)
-    return tables
-
-
 def parse_main_row(row):
     number_cell = row.select_one("td.tnum")
     if not number_cell:
@@ -209,20 +201,27 @@ def parse_main_row(row):
         "events": [],
         "referee": "",
         "coaches": "",
-        "probability_tables": [],
     }
 
 
-def scrape(jornada):
-    # La jornada interna de la app NO es el numero de boleto de SELAE: en la
-    # temporada 2026/27 la J17 se juega con el boleto SELAE 18. Pedir
-    # /resultados-quiniela/<jornada interna> devolvia otro boleto ya jugado y
-    # el cruce de equipos descartaba las quince filas, asi que los resultados
-    # de la jornada no entraban nunca. El numero sale de los datos versionados
-    # (``boleto.selae`` del scrape de la jornada).
-    boleto = resolve_boleto_number(jornada) or int(jornada)
+def scrape(jornada, boleto=None, attempts=3):
+    # La jornada interna de la app NO tiene por que coincidir con el numero de
+    # pagina de quiniela15.com: en la temporada 2026/27 la J17 se juega con el
+    # boleto SELAE 18 y la J29 con el boleto SELAE 30, pero la tabla de
+    # resultados de la J29 vivia en /resultados-quiniela/29 (la pagina 30 ya
+    # era el boleto siguiente). Pedir una pagina equivocada devolvia otros
+    # quince partidos y el cruce de equipos descartaba todas las filas, asi que
+    # los resultados de la jornada no entraban nunca. El numero por defecto
+    # sale de los datos versionados (``boleto.selae`` del scrape de la
+    # jornada); el colector puede ademas pasar ``boleto`` explicito cuando ha
+    # verificado por contenido cual es la pagina correcta.
+    try:
+        boleto = int(boleto)
+    except (TypeError, ValueError):
+        boleto = None
+    boleto = boleto or resolve_boleto_number(jornada) or int(jornada)
     url = f"https://www.quiniela15.com/resultados-quiniela/{boleto}"
-    response = fetch_page(url)
+    response = fetch_page(url, attempts=attempts)
     soup = BeautifulSoup(response.text, "html.parser")
 
     by_id = {}
@@ -275,7 +274,6 @@ def scrape(jornada):
             "events": parse_events(detail),
             "referee": referee,
             "coaches": coaches,
-            "probability_tables": parse_probs(detail),
             "source": url,
         }
     for item in by_id.values():
@@ -288,6 +286,99 @@ def scrape(jornada):
         "fetched_at": datetime.now().isoformat(timespec="seconds"),
         "matches": matches,
     }
+
+
+def content_match_score(parsed_rows, expected_pairs):
+    """Numero de filas cuyo cruce de equipos coincide con la jornada esperada.
+
+    ``expected_pairs`` mapea numero de partido -> (local, visitante) segun la
+    BD (o el scrape versionado). La pagina correcta cruza las quince filas; una
+    pagina equivocada (numeracion desalineada de quiniela15.com, J29 2026/27)
+    cruza cero, aunque traiga quince filas con marcador. El cruce usa el mismo
+    criterio tolerante que la escritura de resultados
+    (``utils.team_keys_compatible``), de modo que "Alaves Femenino" vs
+    "Alaves (F)" o "R. Sociedad" vs "Real Sociedad" cuentan como coincidencia.
+    """
+    if not expected_pairs:
+        return 0
+    hits = 0
+    for row in parsed_rows or []:
+        expected = expected_pairs.get(row.get("id"))
+        if not expected:
+            continue
+        if utils.team_keys_compatible(row.get("local"), expected[0]) and utils.team_keys_compatible(
+            row.get("visitante"), expected[1]
+        ):
+            hits += 1
+    return hits
+
+
+def scrape_verified(jornada, expected_pairs=None, max_candidates=4):
+    """Scrapea la pagina de resultados de quiniela15.com que contiene la jornada.
+
+    La numeracion de ``/resultados-quiniela/N`` no esta garantizada que
+    coincida con ``boleto.selae``: en la J29 (2026/27) los metadatos apuntaban
+    a la pagina 30 pero la tabla de resultados vivia en la 29. Descargar una
+    pagina equivocada devuelve quince filas de otro boleto, el cruce de equipos
+    las descarta todas (``q15_team_mismatch_skipped``) y la jornada se queda
+    sin resultados aunque la web los publique.
+
+    Este barrido prueba los candidatos de ``boleto_url_candidates`` (con la
+    pagina verificada en pasadas anteriores siempre primera), elige la pagina
+    cuyo cruce de equipos alcance al menos 8 filas compatibles y recuerda el
+    numero verificado. Si ninguna pagina alcanza el umbral se devuelve la de
+    mayor puntuacion: la escritura por fila sigue protegida por su propio
+    cruce, asi que una pagina dudosa no puede contaminar resultados. Sin pares
+    de referencia (jornada aun no sembrada), vale la primera pagina con las
+    quince filas completas.
+    """
+    try:
+        jornada = int(jornada)
+    except (TypeError, ValueError):
+        raise ValueError(f"jornada_invalida:{jornada}") from None
+    preferred = load_verified_boleto_page(jornada)
+    candidates = boleto_url_candidates(jornada, preferred=preferred)[: max(1, int(max_candidates or 1))]
+    best = None  # (score, payload)
+    for number in candidates:
+        try:
+            # 2 intentos por candidato: el barrido en si ya es la red de
+            # seguridad (el siguiente candidato es una alternativa), y con
+            # 3 intentos x 25 s de timeout por candidato el peor caso
+            # bloqueaba la pasada del colector ~5 minutos.
+            payload = scrape(jornada, boleto=number, attempts=2)
+        except requests.RequestException:
+            continue
+        rows = payload.get("matches") or []
+        complete = len([row for row in rows if row.get("id")]) >= 15
+        score = content_match_score(rows, expected_pairs)
+        if expected_pairs and score >= 8:
+            # La pagina cruza la gran mayoria de las filas de la jornada: es
+            # la buena. Se recuerda para que las pasadas siguientes no barran.
+            save_verified_boleto_page(jornada, number)
+            payload["boleto"] = number
+            payload["boleto_verificado"] = number
+            return payload
+        if best is None or (score, complete) > (best[0], best[2]):
+            best = (score, payload, complete)
+        if not expected_pairs and complete:
+            # Sin pares de referencia (jornada aun sin sembrar y sin scrape
+            # versionado: justo el caso de las primeras jornadas de temporada)
+            # no hay cruce posible y TODAS las paginas puntuan 0, asi que el
+            # barrido seguia hasta el ultimo candidato en cada pasada: hasta
+            # 4 descargas sin criterio de eleccion colgando el colector. La
+            # primera pagina completa vale lo mismo que cualquiera; la
+            # escritura por fila sigue protegida por su propio cruce.
+            break
+        if preferred is not None and number == preferred and best[2]:
+            # La pagina preferida ya trae las quince filas: no barrer mas,
+            # su cruce por fila en la escritura es el que decide.
+            break
+    if best is not None:
+        payload = best[1]
+        payload["boleto_verificado"] = payload.get("boleto")
+        return payload
+    # Sin candidatos descargables, comportamiento historico.
+    return scrape(jornada)
 
 
 def main():

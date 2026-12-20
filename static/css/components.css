@@ -97,7 +97,29 @@ details[open] .kk-live-chevron::after { content: "⌃"; }
   .cx-sv-table th, .cx-sv-table td { padding: 7px 5px; }
   .kk-card-title { padding: 12px; }
 }
+@keyframes skeleton-pulse {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, rgba(180, 150, 135, .1) 25%, rgba(180, 150, 135, .22) 50%, rgba(180, 150, 135, .1) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+  border-radius: 8px;
+  color: transparent;
+  user-select: none;
+  pointer-events: none;
+}
+.skeleton-text { display: inline-block; height: 1em; width: 100%; max-width: 200px; }
+.skeleton-heading { height: 1.8em; width: 60%; margin-bottom: .5em; }
+.skeleton-card { height: 120px; border-radius: 14px; margin-bottom: 8px; }
+.arena-skeleton { max-width: 880px; margin: 0 auto; padding: 20px; }
+.arena-skeleton-line { display: block; margin-bottom: 18px; }
+.arena-skeleton-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.arena-skeleton-card { height: 128px; margin: 0; }
+.arena-skeleton-status { margin: 4px auto 18px; max-width: 880px; padding: 0 20px; color: var(--muted); text-align: center; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms; transition-duration: .01ms; scroll-behavior: auto; }
+  .skeleton { animation: none; background: var(--bg-subtle); }
 }
 }

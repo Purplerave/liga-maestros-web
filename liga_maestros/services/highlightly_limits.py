@@ -147,11 +147,15 @@ def get_highlightly_usage():
                 ("highlightly", today, calls, datetime.now().isoformat(timespec="seconds")),
             )
             conn.commit()
-        else:
-            calls = int(row["calls"] or 0)
-        data = highlightly_usage_payload(today, calls)
-        mirror_highlightly_usage_json(data)
-        return data
+            # El espejo JSON se escribe al crear la fila del dia y en cada
+            # reserva real (reserve_highlightly_calls), que es cuando el dato
+            # cambia. Antes TAMBIEN se reescribia en cada lectura: entre el
+            # health, el log de pasada y el control de presupuesto bajo eran
+            # ~10 escrituras identicas por pasada.
+            data = highlightly_usage_payload(today, calls)
+            mirror_highlightly_usage_json(data)
+            return data
+        return highlightly_usage_payload(today, int(row["calls"] or 0))
     finally:
         conn.close()
 

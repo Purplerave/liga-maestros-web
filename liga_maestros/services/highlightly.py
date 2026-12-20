@@ -31,7 +31,7 @@ from .highlightly_limits import (
     record_highlightly_success,
     reserve_highlightly_calls,
 )
-from .live_state import KEEP, evaluate_match_state, is_live_status
+from .live_state import KEEP, REOPEN_SECOND_HALF, evaluate_match_state, is_live_status
 from .ticket import madrid_now, today_madrid
 
 logger = logging.getLogger(__name__)
@@ -55,13 +55,10 @@ Q15_EXPECTED_MATCHES = 15
 
 # Liga F league names the provider may return. leagueName queries are more
 # stable than the season-dependent leagueId, so they are the first choice for
-# the guaranteed Liga F fetch (see _append_liga_f_matches).
-_LIGA_F_NAME_VARIANTS = (
-    "Liga F",
-    "Liga F Moeve",
-    "Primera Division Femenina",
-    "Primera División Femenina",
-)
+# the guaranteed Liga F fetch (see _append_liga_f_matches). La lista canónica
+# vive en config.LIGA_F_NAME_VARIANTS para que agenda y backfill usen las
+# mismas variantes (la 2026/27 es "Primera División Femenina", con tilde).
+_LIGA_F_NAME_VARIANTS = config.LIGA_F_NAME_VARIANTS
 _FEMININE_ROW_MARKERS = ("(F)", "FEMENINO", "FEMENINA")
 # Canonical keys of Liga F sides, so a fixture stored without the "(F)" marker
 # (e.g. "Las Planas") is still recognised as a women's match.
@@ -125,15 +122,85 @@ _CORE_NOISE_TOKENS = frozenset(
     }
 )
 # How long after kickoff a match without a confirmed result is still polled.
-# Covers the weekend chain (Fri -> Sat -> Sun) without burning quota on rows
-# that need manual intervention.
-HIGHLIGHTLY_PENDING_WINDOW_HOURS = float(os.getenv("HIGHLIGHTLY_PENDING_WINDOW_HOURS", "30"))
+# Keep the whole weekend plus the Monday catch-up: a Saturday match can be
+# absent from a paginated provider feed until after the weekend. A 30h window
+# stopped polling it before Monday, leaving the last live score (or no score)
+# in the quiniela. Only dates with an unconfirmed quiniela result incur the
+# per-league calls, so this wider window does not poll completed rounds.
+HIGHLIGHTLY_PENDING_WINDOW_HOURS = float(os.getenv("HIGHLIGHTLY_PENDING_WINDOW_HOURS", "168"))
 
 _highlightly_refresh_lock = threading.RLock()
 _highlightly_last_refresh = 0
 _highlightly_refresh_thread = None
 _highlightly_refresh_started_at = 0
 _highlightly_thread_management_lock = threading.Lock()
+_liga_f_variant_state = {"working": None, "next": 0}
+_liga_f_variant_lock = threading.Lock()
+
+
+def _reset_liga_f_variant_state():
+    """Olvida la variante fija y el índice de rotación (tests y recargas)."""
+    with _liga_f_variant_lock:
+        _liga_f_variant_state["working"] = None
+        _liga_f_variant_state["next"] = 0
+
+
+def _next_liga_f_variant():
+    """Variante de nombre a usar en la siguiente consulta explicita de Liga F.
+
+    La variante que devolvio datos se reutiliza SIEMPRE primero. Antes se
+    rotaba un indice GLOBAL compartido por todas las fechas de la pasada: con
+    dos o mas fechas necesitando Liga F, cada fecha solo probaba variantes de
+    una paridad fija (la primera fecha, indices pares; la segunda, impares) y
+    si el nombre real del proveedor caia en la paridad equivocada, esa fecha
+    NUNCA lo consultaba. En la J29 2026/27 dejo "Valencia (F) - Barcelona (F)"
+    en NS para siempre mientras "Alaves (F) - Real Madrid (F)" (la otra fecha,
+    paridad opuesta, o salvada por el feed generico) si que se rellenaba.
+
+    El sticky elimina esa loteria: en cuanto una variante responde con datos,
+    todas las fechas la usan; si deja de responder (renombro del proveedor),
+    se olvida y la rotacion se reanuda. Nunca lanza.
+    """
+    with _liga_f_variant_lock:
+        working = _liga_f_variant_state["working"]
+        if working:
+            return working
+        variants = _LIGA_F_NAME_VARIANTS
+        variant = variants[_liga_f_variant_state["next"] % len(variants)]
+        _liga_f_variant_state["next"] = (_liga_f_variant_state["next"] + 1) % len(variants)
+        return variant
+
+
+def _remember_liga_f_variant(variant, worked):
+    """Fija (o suelta) la variante que responde con datos del proveedor."""
+    with _liga_f_variant_lock:
+        if worked:
+            _liga_f_variant_state["working"] = variant
+        elif _liga_f_variant_state["working"] == variant:
+            # Dejo de devolver datos (renombro de temporada): rotar de nuevo.
+            _liga_f_variant_state["working"] = None
+
+
+def next_liga_f_variant():
+    """Variante de nombre a probar en la siguiente consulta explicita de Liga F.
+
+    API publica para la agenda diaria y el backfill: comparten la misma
+    variante sticky que el refresco de la quiniela, de modo que la que
+    funciona se descubre una sola vez en toda la app y no una vez por modulo
+    (probar las cuatro variantes en cada fetch de agenda quemaba hasta cuatro
+    llamadas por fetch cuando el ID de temporada no responde).
+    """
+    return _next_liga_f_variant()
+
+
+def remember_working_liga_f_variant(variant, worked):
+    """Fija (o suelta) la variante que responde con datos del proveedor.
+
+    Con ``worked=False`` por un ERROR de red/circuito/cuota (payload ``None``)
+    no llamar: solo juzga respuestas limpias del proveedor (lista vacia o con
+    datos), para no soltar la variante fija por un fallo transitorio.
+    """
+    _remember_liga_f_variant(variant, worked)
 
 
 def resolve_jornada(conn, jornada=None):
@@ -205,7 +272,15 @@ def compute_refresh_window(conn, jornada=None):
         window_end = kickoff + timedelta(hours=3)
         if window_start <= now <= window_end:
             active_windows.append((window_start, window_end, kickoff))
-        elif kickoff < now <= kickoff + timedelta(hours=24):
+        elif kickoff < now <= kickoff + timedelta(hours=max(24.0, HIGHLIGHTLY_PENDING_WINDOW_HOURS)):
+            # La ventana de repesca usa el mismo horizonte que la de ligas
+            # pendientes (168h por defecto): cortarla a 24h congelaba para
+            # siempre toda fecha a la que el proveedor no le hubiera dado
+            # datos durante el fin de semana (Liga F fuera de la pagina
+            # generica truncada), y la jornada activa quedaba excluida del
+            # catch-up multi-jornada por ser la "excluded". Con una fila sin
+            # confirmar, la pasada sigue abierta a 900s hasta que el resultado
+            # entra o expira el horizonte.
             needs_result_catchup = True
 
     all_finished = all(str(r["status"] or "").upper() in ("FT", "FINISHED", "TERMINADO") for r in rows)
@@ -265,7 +340,7 @@ def _local_league_status_for_date(conn, jornada, date_text, league_name):
         return {"known": False, "all_finished": False}
     rows = conn.execute(
         """
-        SELECT local, visitante, status
+        SELECT local, visitante, status, goles_local, goles_visitante
         FROM resultados
         WHERE jornada = ? AND substr(COALESCE(fecha, ''), 1, 10) = ?
         """,
@@ -278,10 +353,18 @@ def _local_league_status_for_date(conn, jornada, date_text, league_name):
     ]
     if not league_rows:
         return {"known": False, "all_finished": False}
-    final_statuses = {"FT", "FINISHED", "TERMINADO"}
+    final_statuses = _CONFIRMED_FINAL_STATUSES
     return {
         "known": True,
-        "all_finished": all(str(row["status"] or "").upper() in final_statuses for row in league_rows),
+        # A terminal status without both goals is still a missing result and
+        # must be queried. Otherwise an FT row with NULL score can starve later
+        # fixtures while the generic feed is paginated.
+        "all_finished": all(
+            str(row["status"] or "").upper() in final_statuses
+            and row["goles_local"] is not None
+            and row["goles_visitante"] is not None
+            for row in league_rows
+        ),
     }
 
 
@@ -304,12 +387,7 @@ def _highlightly_get_matches(params, headers):
                 config.HIGHLIGHTLY_LEAGUES.get("PRIMERA DIVISION FEMENINA"),
             }
             if league_id in liga_f_ids:
-                for name_variant in (
-                    "Liga F",
-                    "Liga F Moeve",
-                    "Primera Division Femenina",
-                    "Primera División Femenina",
-                ):
+                for name_variant in config.LIGA_F_NAME_VARIANTS:
                     try:
                         fallback_params = {
                             "date": params.get("date"),
@@ -447,24 +525,26 @@ def _append_liga_f_matches(matches, date_text, headers, needed, budget=None):
     results (dedup by id). One extra call per date, only when the quiniela
     actually tracks a women's fixture that day.
     """
-    if not needed:
+    if not needed or (budget is not None and budget <= 0):
         return matches
-    for name_variant in _LIGA_F_NAME_VARIANTS:
-        if budget is not None and budget <= 0:
-            break
-        try:
-            extra = _highlightly_get_matches(
-                {"date": date_text, "leagueName": name_variant, "timezone": "Europe/Madrid", "limit": 100},
-                headers,
-            )
-        except Exception:
-            extra = []
-        if budget is not None:
-            budget -= 1
-        if not extra:
-            continue
+
+    # Make at most one explicit Liga F request per date and refresh pass.
+    # Trying every spelling on the earliest date used to consume all four API
+    # calls (generic + three leagueName variants), starving later dates in the
+    # same pass. La variante que funciona se fija y se usa primero (ver
+    # _next_liga_f_variant); solo si falla rota la siguiente, una por pasada
+    # y fecha, sin monopolizar el presupuesto diario.
+    name_variant = _next_liga_f_variant()
+    try:
+        extra = _highlightly_get_matches(
+            {"date": date_text, "leagueName": name_variant, "timezone": "Europe/Madrid", "limit": 100},
+            headers,
+        )
+    except Exception:
+        extra = []
+    _remember_liga_f_variant(name_variant, bool(extra))
+    if extra:
         _merge_unique_matches(matches, extra, "LIGA F")
-        break
     return matches
 
 
@@ -508,7 +588,21 @@ def fetch_highlightly_matches(date_text, conn=None, jornada=None, max_calls=None
             matches = _append_liga_f_matches(matches, date_text, headers, True, budget=budget)
             budget = max(0, budget - max(0, int(get_highlightly_usage().get("calls", 0)) - before))
         if has_pending:
-            matches = _append_priority_league_matches(matches, date_text, headers, _PENDING_LEAGUE_NAMES, budget=budget)
+            # Only spend the follow-up budget on a men's competition whose own
+            # fixtures are still unresolved. A missing Liga F score used to
+            # trigger redundant Primera + Segunda calls for the same date,
+            # consuming the whole pass and starving later match dates.
+            pending_leagues = []
+            for league_name in _PENDING_LEAGUE_NAMES:
+                local_status = (
+                    _local_league_status_for_date(conn, jornada, date_text, league_name)
+                    if conn is not None and jornada is not None
+                    else {"known": False, "all_finished": False}
+                )
+                if not local_status["known"] or not local_status["all_finished"]:
+                    pending_leagues.append(league_name)
+            if pending_leagues:
+                matches = _append_priority_league_matches(matches, date_text, headers, pending_leagues, budget=budget)
         return matches
 
     calls_used = 0
@@ -745,7 +839,13 @@ def refresh_current_matches_from_highlightly(force=False, jornada=None):
                         last_update_at=now.replace(tzinfo=None),
                         minute=minute,
                     )
-                    if decision["action"] != KEEP:
+                    if decision["action"] == REOPEN_SECOND_HALF:
+                        # El feed dice "Descanso" pero el reloj prueba que ya
+                        # hay segunda parte: se escribe la segunda parte en
+                        # juego (sin minuto inventado) en vez de descartar el
+                        # snapshot y dejar el descanso clavado en la fila.
+                        status, minute = decision["status"], decision["minute"]
+                    elif decision["action"] != KEEP:
                         logger.warning(
                             "Snapshot LIVE incoherente descartado j=%s partido=%s motivo=%s",
                             target_jornada,
@@ -753,6 +853,46 @@ def refresh_current_matches_from_highlightly(force=False, jornada=None):
                             decision["reason"],
                         )
                         continue
+
+                # Guardia anti-parpadeo: un snapshot SIN marcador nunca borra
+                # un resultado ya escrito. El feed a veces devuelve el partido
+                # unos segundos sin "score.current"; escribirlo era poner la
+                # fila a NULL y perder el ultimo marcador bueno.
+                if (
+                    home_goals is None
+                    and away_goals is None
+                    and row["goles_local"] is not None
+                    and row["goles_visitante"] is not None
+                ):
+                    logger.warning(
+                        "Snapshot sin marcador descartado (se conserva %s-%s) j=%s partido=%s",
+                        row["goles_local"],
+                        row["goles_visitante"],
+                        target_jornada,
+                        row["partido_id"],
+                    )
+                    continue
+
+                # Sin cambios no hay UPDATE real. Antes cada pasada reescribia
+                # las 15 filas aunque nada variara: churn de SQLite cada 60s,
+                # contador `updates` siempre inflado y chequeo de porra en cada
+                # pasada aunque no hubiera resultado nuevo.
+                unchanged = (
+                    row["goles_local"] == home_goals
+                    and row["goles_visitante"] == away_goals
+                    and str(row["status"] or "").upper() == str(status or "").upper()
+                    and str(row["minuto"] or "") == str(minute or "")
+                )
+                if unchanged:
+                    # Las filas en juego siguen refrescando su marca de frescura
+                    # (la regla de cierre por 30 minutos sin novedades depende
+                    # de ella); las confirmadas no la necesitan.
+                    if is_live_status(status):
+                        conn.execute(
+                            "UPDATE resultados SET updated_at = ? WHERE jornada = ? AND partido_id = ?",
+                            (stamp, target_jornada, row["partido_id"]),
+                        )
+                    continue
 
                 signo = signo_for_match(row["partido_id"], home_goals, away_goals)
                 conn.execute(

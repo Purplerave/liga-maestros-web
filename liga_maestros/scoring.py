@@ -6,10 +6,12 @@ of the repository root.
 """
 
 import re
+from functools import lru_cache
 
 
-def pleno_score_key(value):
-    raw = str(value or "").strip().upper().replace(" ", "")
+@lru_cache(maxsize=16384)
+def _pleno_score_key_cached(raw):
+    """Clave de pleno de un marcador ya normalizado (upper, sin espacios)."""
     # Anclado al principio, igual que el `scoreOnly` de `static/js/utils.js`.
     # Sin anclar, un marcador con prefijo ("AET 2-1") lo aceptaba el backend y lo
     # rechazaba el front: el mismo partido contaba como acierto en el ranking y
@@ -32,6 +34,10 @@ def pleno_score_key(value):
     return f"{home}-{away}" if home and away else ""
 
 
+def pleno_score_key(value):
+    return _pleno_score_key_cached(str(value or "").strip().upper().replace(" ", ""))
+
+
 def normalize_prediction_sign(partido_id, value):
     raw = str(value or "").strip().upper().replace(" ", "")
     if not raw or raw == "-":
@@ -50,6 +56,16 @@ def normalize_prediction_sign(partido_id, value):
     return chars if chars else ""
 
 
+@lru_cache(maxsize=16384)
+def _score_prediction_cached(match_id, pred, real):
+    """Puntua una prediccion ya normalizada (upper/strip) contra su signo real."""
+    if match_id == 15:
+        home = _pleno_score_key_cached(pred.replace(" ", ""))
+        away = _pleno_score_key_cached(real.replace(" ", ""))
+        return 1 if home == away else 0
+    return 1 if real in pred else 0
+
+
 def score_prediction(partido_id, prediction, real_sign):
     pred = str(prediction or "").strip().upper()
     real = str(real_sign or "").strip().upper()
@@ -59,6 +75,4 @@ def score_prediction(partido_id, prediction, real_sign):
         match_id = int(partido_id or 0)
     except (TypeError, ValueError):
         return 0
-    if match_id == 15:
-        return 1 if pleno_score_key(pred) == pleno_score_key(real) else 0
-    return 1 if real in pred else 0
+    return _score_prediction_cached(match_id, pred, real)

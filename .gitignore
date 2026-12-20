@@ -24,6 +24,7 @@ data/RADAR_NOTICIAS.json
 data/AI_USAGE.json
 data/AI_CACHE_*.json
 data/quiniela15_directo_*.json
+data/BOLETO_PAGINAS_VERIFICADAS.json
 data/*.jsonl
 data/*.lock
 data/*.tmp

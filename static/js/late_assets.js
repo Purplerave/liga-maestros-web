@@ -37,6 +37,8 @@
     const LATE_STYLES = [
         ["late-onboarding-styles", versionedAsset("/static/css/onboarding.css", "onboarding-3")],
         ["late-post-jornada-styles", versionedAsset("/static/css/components/post_jornada.css", "pj-2")],
+        ["late-command-palette-styles", versionedAsset("/static/css/components/command_palette.css", "cmdk-2")],
+        ["late-ux-signals-styles", versionedAsset("/static/css/components/ux_signals.css", "ux-signals-3")],
     ];
 
     // Scripts que la portada no necesita para ser util. El orden importa:
@@ -50,7 +52,7 @@
         ["late-onboarding-script", versionedAsset("/static/js/onboarding.js", "onboarding-2")],
         ["late-cmdk-script", versionedAsset("/static/js/command_palette.js", "cmdk-4")],
         ["late-ux-signals-script", versionedAsset("/static/js/ux_signals.js", "ux-signals-1")],
-        ["late-sw-script", versionedAsset("/static/js/sw_register.js", "sw-register-2")],
+        ["late-sw-script", versionedAsset("/static/js/sw_register.js", "sw-register-3")],
     ];
 
     function injectStylesheet(id, href) {

@@ -90,6 +90,26 @@ def test_liga_f_merge_is_deduped_by_id(tmp_path, monkeypatch):
     assert len(calls) == 2, "consulta generica + consulta explicita por nombre de Liga F"
 
 
+def test_empty_liga_f_name_variant_cannot_consume_whole_refresh_budget(tmp_path, monkeypatch):
+    _patch_env(tmp_path, monkeypatch)
+    conn = sqlite3.connect(config.DB_PATH)
+    conn.row_factory = sqlite3.Row
+    _seed_j3(conn)
+    calls = []
+
+    def fake_get_matches(params, headers):
+        calls.append(dict(params))
+        return []
+
+    monkeypatch.setattr(highlightly, "_highlightly_get_matches", fake_get_matches)
+    highlightly.fetch_highlightly_matches("2026-08-30", conn=conn, jornada=3, max_calls=4)
+    conn.close()
+
+    explicit_calls = [call for call in calls if "leagueName" in call]
+    assert len(explicit_calls) == 1, "solo debe probarse un nombre de Liga F por pasada y fecha"
+    assert len(calls) == 2, "debe quedar presupuesto para consultar otras fechas de la jornada"
+
+
 def test_no_liga_f_query_when_quiniela_has_no_feminine_on_date(tmp_path, monkeypatch):
     _patch_env(tmp_path, monkeypatch)
     conn = sqlite3.connect(config.DB_PATH)

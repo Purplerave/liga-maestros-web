@@ -273,6 +273,14 @@ def _is_live_match(match):
     return is_live_status(match.get("status"))
 
 
+# Memo del ultimo snapshot del panel externo: (sello del fichero, texto). El
+# mismo fichero se abre hasta 3 veces por peticion (all_league_matches,
+# live_matches y apply_verified_provider_scores); con el texto en memoria solo
+# se parsea. Se devuelve siempre un parseo nuevo, porque los llamantes mutan
+# los dicts del partido (logos, cierres de directo).
+_EXTERNAL_MATCHES_CACHE = {"stamp": None, "text": None}
+
+
 def _load_external_matches():
     candidate_match_paths = [
         os.path.join(config.DATA_DIR, "LIVE_ALL_MATCHES_V3.json"),
@@ -286,12 +294,28 @@ def _load_external_matches():
         if not os.path.exists(path):
             continue
         try:
-            with open(path, encoding="utf-8") as fh:
-                loaded_matches = json.load(fh)
+            stat = os.stat(path)
+            stamp = (path, stat.st_mtime_ns, stat.st_size)
+        except OSError:
+            continue
+        cache = _EXTERNAL_MATCHES_CACHE
+        if cache["stamp"] == stamp and cache["text"] is not None:
+            try:
+                loaded_matches = json.loads(cache["text"])
+            except Exception:
+                loaded_matches = None
             if loaded_matches:
                 return loaded_matches
+        try:
+            with open(path, encoding="utf-8") as fh:
+                text = fh.read()
+            loaded_matches = json.loads(text)
         except Exception:
-            pass
+            continue
+        if loaded_matches:
+            cache["stamp"] = stamp
+            cache["text"] = text
+            return loaded_matches
     return []
 
 

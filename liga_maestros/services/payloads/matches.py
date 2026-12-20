@@ -5,7 +5,7 @@ import json
 import logging
 from datetime import datetime
 
-from ...services.live_state import RESET_TO_SCHEDULED, closes_live, evaluate_match_state
+from ...services.live_state import REOPEN_SECOND_HALF, RESET_TO_SCHEDULED, closes_live, evaluate_match_state
 from ...services.ticket import madrid_now, today_madrid
 from ...utils import normalize_team_key, parse_db_match_datetime
 
@@ -67,6 +67,12 @@ def _display_safe_row(row, now=None):
         last_update_at=_parse_updated_at(row.get("updated_at")),
         minute=row.get("minuto"),
     )
+    if decision["action"] == REOPEN_SECOND_HALF:
+        # El feed dice "Descanso" pero el reloj prueba que ya hay segunda
+        # parte: se muestra en juego sin minuto inventado, no en descanso.
+        safe = dict(row)
+        safe.update({"status": decision["status"], "minuto": decision["minute"]})
+        return safe
     if not closes_live(decision["action"]):
         return row
     safe = dict(row)
@@ -151,6 +157,43 @@ def build_jornada_matches(conn, jornada, team_logos):
             (jornada,),
         ).fetchall()
     ]
+
+    # Repair fixture metadata from the versioned quiniela scrape even when a
+    # database row exists. The old fallback only filled absent IDs: a stale or
+    # mis-keyed NS row for slots 13/14 therefore masked the correct Liga F
+    # fixtures forever. Keep scores/status from the DB, but trust the published
+    # fixture for the teams and its schedule.
+    try:
+        from ...db.migrations import load_scrape_matches
+
+        official_fixtures = {
+            int(num): (local, visitante, fecha, hora)
+            for num, local, visitante, fecha, hora in (load_scrape_matches(jornada) or [])
+        }
+    except Exception:
+        logger.exception("No se pudieron reconciliar los fixtures publicados de la jornada %s", jornada)
+        official_fixtures = {}
+    for row in rows:
+        try:
+            fixture = official_fixtures.get(int(row.get("id")))
+        except (TypeError, ValueError):
+            fixture = None
+        if not fixture:
+            continue
+        local, visitante, fecha, hora = fixture
+        current_names = (str(row.get("local") or "").upper(), str(row.get("visitante") or "").upper())
+        # Reconcile known Liga F slots only when the stored row is itself
+        # feminine or an empty placeholder. This avoids replacing unrelated
+        # historical/test fixtures that happen to share a slot number.
+        is_feminine_row = any("(F)" in name or " FEMENIN" in name for name in current_names)
+        is_placeholder = any(not name or name == "-" for name in current_names)
+        if not (is_feminine_row or is_placeholder):
+            continue
+        row["local"], row["visitante"] = local, visitante
+        if fecha:
+            row["fecha"] = fecha
+        if hora:
+            row["hora"] = hora
 
     present_ids = set()
     for row in rows:

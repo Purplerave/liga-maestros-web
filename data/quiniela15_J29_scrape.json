@@ -1,0 +1,50 @@
+{
+  "jornada": 29,
+  "temporada": "2026-2027",
+  "source_url": "https://www.quiniela15.com/pronostico-quiniela",
+  "scraped_at": "2026-12-12",
+  "cierre": "2026-12-12T14:00:00",
+  "fuente": "BOLETO_SEMANAL.json capturado el 12/12/2026 desde quiniela15.com (listado facilitado por el usuario).",
+  "boleto": {
+    "nombre": "SELAE 30",
+    "selae": 30,
+    "jornada": 29,
+    "temporada": "2627",
+    "cierre": "2026-12-12T14:00:00",
+    "bote_eur": 2600000.0
+  },
+  "horarios": {
+    "1": {"fecha": "2026-12-12", "hora": "14:00"},
+    "2": {"fecha": "2026-12-12", "hora": "16:15"},
+    "3": {"fecha": "2026-12-12", "hora": "18:30"},
+    "4": {"fecha": "2026-12-12", "hora": "21:00"},
+    "5": {"fecha": "2026-12-13", "hora": "14:00"},
+    "6": {"fecha": "2026-12-13", "hora": "16:15"},
+    "7": {"fecha": "2026-12-13", "hora": "18:30"},
+    "8": {"fecha": "2026-12-13", "hora": "16:15"},
+    "9": {"fecha": "2026-12-13", "hora": "18:30"},
+    "10": {"fecha": "2026-12-13", "hora": "18:30"},
+    "11": {"fecha": "2026-12-12", "hora": "16:30"},
+    "12": {"fecha": "2026-12-12", "hora": "19:30"},
+    "13": {"fecha": "2026-12-13", "hora": "12:00"},
+    "14": {"fecha": "2026-12-13", "hora": "16:00"},
+    "15": {"fecha": "2026-12-13", "hora": "21:00"}
+  },
+  "partidos": [
+    {"num": 1, "local": "Levante", "visitante": "Alavés", "fecha": "2026-12-12", "hora": "14:00", "division": "primera"},
+    {"num": 2, "local": "Villarreal", "visitante": "Rayo Vallecano", "fecha": "2026-12-12", "hora": "16:15", "division": "primera"},
+    {"num": 3, "local": "Málaga", "visitante": "Barcelona", "fecha": "2026-12-12", "hora": "18:30", "division": "primera"},
+    {"num": 4, "local": "Betis", "visitante": "Racing de Santander", "fecha": "2026-12-12", "hora": "21:00", "division": "primera"},
+    {"num": 5, "local": "Atlético de Madrid", "visitante": "Valencia", "fecha": "2026-12-13", "hora": "14:00", "division": "primera"},
+    {"num": 6, "local": "Deportivo de La Coruña", "visitante": "Athletic Club", "fecha": "2026-12-13", "hora": "16:15", "division": "primera"},
+    {"num": 7, "local": "Real Sociedad", "visitante": "Getafe", "fecha": "2026-12-13", "hora": "18:30", "division": "primera"},
+    {"num": 8, "local": "Granada", "visitante": "Girona", "fecha": "2026-12-13", "hora": "16:15", "division": "segunda"},
+    {"num": 9, "local": "Córdoba", "visitante": "Castellón", "fecha": "2026-12-13", "hora": "18:30", "division": "segunda"},
+    {"num": 10, "local": "Mallorca", "visitante": "Burgos", "fecha": "2026-12-13", "hora": "18:30", "division": "segunda"},
+    {"num": 11, "local": "Valencia (F)", "visitante": "Barcelona (F)", "fecha": "2026-12-12", "hora": "16:30", "division": "liga_f"},
+    {"num": 12, "local": "Alavés (F)", "visitante": "Real Madrid (F)", "fecha": "2026-12-12", "hora": "19:30", "division": "liga_f"},
+    {"num": 13, "local": "Real Sociedad (F)", "visitante": "Atlético de Madrid (F)", "fecha": "2026-12-13", "hora": "12:00", "division": "liga_f"},
+    {"num": 14, "local": "Espanyol (F)", "visitante": "Sevilla (F)", "fecha": "2026-12-13", "hora": "16:00", "division": "liga_f"},
+    {"num": 15, "local": "Real Madrid", "visitante": "Osasuna", "fecha": "2026-12-13", "hora": "21:00", "division": "primera", "pleno_al_15": true}
+  ]
+}

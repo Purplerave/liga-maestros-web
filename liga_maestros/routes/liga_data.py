@@ -2,6 +2,7 @@
 
 import hashlib
 import logging
+import os
 import threading
 import time
 from datetime import datetime, timedelta
@@ -23,14 +24,14 @@ from ..services.payloads.matches import build_jornada_matches
 from ..services.payloads.predictions import build_predictions_payload
 from ..services.payloads.simple_view import (
     add_competition_roster_columns,
+    build_competition_ranking,
     build_simple_view_payload,
     build_simple_view_ranking,
-    build_two_round_competition_ranking,
 )
 from ..services.payloads.standings import build_standings_payload, matchday_played, persist_standings
 from ..services.teams import build_participant_contract, is_ticket_closed_status
 from ..services.ticket import compute_ticket_close_info, load_match_info_for_jornada, madrid_now, today_madrid
-from ..utils import load_team_logos, normalize_team_key
+from ..utils import load_team_logos, normalize_team_key, runtime_data_path
 
 bp = Blueprint("liga_data", __name__)
 logger = logging.getLogger(__name__)
@@ -41,11 +42,11 @@ _STANDINGS_TTL = 300  # seconds
 _COLD_START_RETRY_AFTER = 2
 # Antipisarrapeos del refresco de primera pintura (ver
 # _maybe_refresh_stale_window): un scrape Q15 como mucho cada 90 s en todo el
-# proceso, y nunca dos a la vez.
+# proceso, y nunca dos a la vez. Corre en segundo plano: nunca bloquea la
+# respuesta de la portada.
 _WINDOW_REFRESH_LOCK = threading.Lock()
 _WINDOW_REFRESH_LAST = {"at": 0.0}
 _WINDOW_REFRESH_MIN_GAP = 90  # seconds
-_WINDOW_REFRESH_BUDGET = 6  # seconds max bloqueando la respuesta
 # Ventana en la que un NS con el saque ya pasado exige dato fresco antes de
 # pintar: desde 10 min antes del saque hasta 3 h despues (igual que el poll
 # rapido del frontend). Fuera de ahi manda el catchup del colector.
@@ -71,6 +72,53 @@ def _cold_start_response(message="Los datos de la jornada aún se están prepara
     return response
 
 
+def _collector_warming_response():
+    """Primera pintura tras un arranque: esperar un poco antes de rendirse.
+
+    Antes se contestaba 503 en cuanto el collector no habia terminado su
+    primera pasada. Eso convertia cada arranque en el mensaje «Cargando el
+    directo… Reintentando (n/4)» del navegador, y en produccion el collector
+    tarda bastante mas que los 4 reintentos del frontend (scrape Q15 +
+    highlightly + agenda), asi que la portada se quedaba sin datos.
+
+    Ahora la peticion espera un margen corto a que la pasada termine y, si no
+    termina, sirve el ultimo snapshot persistido (que es justo el que el
+    collector esta refrescando) en vez de un 503. El poll del directo lo cura
+    en cuanto haya novedades.
+
+    Devuelve una respuesta (503 reintentable) solo en un caso: la peticion es
+    automatica (``?auto=1`` o el reintento ``X-Liga-Retry``) y esperar
+    bloquearia su reintento. El resto de lectores salen con el snapshot.
+    """
+    try:
+        from ..workers.web_collector import (
+            collector_startup_pending,
+            collector_startup_stale,
+            wait_for_collector_startup,
+        )
+    except Exception:
+        logger.exception("No se pudo importar el estado inicial del collector")
+        return None
+    if not collector_startup_pending():
+        return None
+    # La pasada inicial del collector todavia esta en marcha. Los lectores con
+    # datos previos pueden servir el snapshot; los que no, esperan un momento.
+    if collector_startup_stale():
+        logger.info("collector_startup sin terminar: sirvo el ultimo snapshot persistido")
+        return None
+    # Una peticion automatica (poll del directo o reintento del navegador) no
+    # bloquea: se reintenta sola en segundos y no puede quedarse esperando
+    # detras del collector.
+    automatica = (request.args.get("auto") or "").strip().lower() in _SLIM_FLAGS
+    automatica = automatica or (request.headers.get("X-Liga-Retry") or "").strip() == "1"
+    if automatica:
+        response = _cold_start_response("El directo se está actualizando tras iniciar el servidor.")
+        response.headers["Retry-After"] = "1"
+        return response
+    wait_for_collector_startup()
+    return None
+
+
 def _wants_slim():
     """True cuando el cliente pide la variante ligera (``?slim=1``).
 
@@ -90,15 +138,22 @@ def _wants_first():
 
 
 def _maybe_refresh_stale_window(conn, jornada, partidos):
-    """Scrape Q15 sincrono (con tope) cuando la primera pintura saldria rancia.
+    """Reconstruye la lista de partidos tras un scrape Q15 fuera del camino.
 
     Si algun partido esta en ventana de juego (saque entre hace 3 h y dentro
     de 10 min) pero la BD aun lo marca NS, la pagina pintaria "no empezado"
-    aunque el partido vaya por el minuto 5: es justo lo que se ve al abrir
-    tras un cold start, con el colector aun despertando. En ese caso se lanza
-    un scrape directo con presupuesto maximo de 6 s y se reconstruye la lista
-    de partidos con lo que traiga. Best-effort total: cualquier fallo (o el
-    tope) deja la respuesta como estaba y el poll del directo la cura en 30 s.
+    aunque el partido vaya por el minuto 5. Ese hueco lo cura el scrape Q15.
+
+    Antes se lanzaba el scrape **dentro** de la peticion con un tope de 6 s y
+    se bloqueaba la respuesta hasta que terminara. Medido en local: la primera
+    peticion tras arrancar tardaba 4,8 s aunque la BD ya tenia los 15 partidos
+    (el scrape no llegaba ni a responder por TLS). Eso, con el 503 del
+    arranque, es justo lo que se veia como «Cargando el directo… Reintentando».
+
+    Ahora: el scrape sigue lanzandose (respeta la ventana, el antipisarrajeo de
+    90 s y el limite de una pasada a la vez), pero en segundo plano. Se sirve
+    la foto de la BD de inmediato y el poll del directo recoge el resultado del
+    scrape cuando este escriba su cache.
     """
     try:
         now = madrid_now().replace(tzinfo=None)
@@ -127,34 +182,21 @@ def _maybe_refresh_stale_window(conn, jornada, partidos):
         _WINDOW_REFRESH_LAST["at"] = time.time()
     finally:
         _WINDOW_REFRESH_LOCK.release()
-    try:
-        import sys as _sys
-        from pathlib import Path as _Path
 
-        tools_ops = str(_Path(config.BASE_DIR) / "tools" / "ops")
-        if tools_ops not in _sys.path:
-            _sys.path.insert(0, tools_ops)
+    def _refresh():
+        try:
+            import sys as _sys
+            from pathlib import Path as _Path
 
-        holder = {}
-        worker = threading.Thread(
-            target=lambda: holder.update(_run_q15_cache(jornada)),
-            name="liga-first-paint-refresh",
-            daemon=True,
-        )
-        worker.start()
-        worker.join(timeout=_WINDOW_REFRESH_BUDGET)
-        if not holder.get("done"):
-            logger.info(
-                "first-paint refresh supera %ss para J%s; pinta BD y el poll curara", _WINDOW_REFRESH_BUDGET, jornada
-            )
-            return partidos
-        from ..services.payloads.matches import build_jornada_matches
-        from ..utils import load_team_logos
+            tools_ops = str(_Path(config.BASE_DIR) / "tools" / "ops")
+            if tools_ops not in _sys.path:
+                _sys.path.insert(0, tools_ops)
+            _run_q15_cache(jornada)
+        except Exception:
+            logger.exception("first-paint refresh fallo para J%s", jornada)
 
-        return build_jornada_matches(conn, jornada, load_team_logos())
-    except Exception:
-        logger.exception("first-paint refresh fallo para J%s", jornada)
-        return partidos
+    threading.Thread(target=_refresh, name="liga-first-paint-refresh", daemon=True).start()
+    return partidos
 
 
 def _run_q15_cache(jornada):
@@ -179,16 +221,102 @@ def _parse_payload_kickoff(match):
         return None
 
 
-def _get_standings_cached(conn, partidos, team_logos):
-    """Return (standings, standings_db) with 5-min TTL cache keyed by jornada+partidos hash."""
-    # Cache key: jornada + hash of partidos IDs + count
-    partido_ids = tuple(sorted(str(p.get("id")) for p in partidos if p.get("id")))
-    cache_key = f"{len(partido_ids)}:{hash(partido_ids)}"
+def _standings_cache_source_signature(conn, jornada, partidos):
+    """Fingerprint every mutable input that can change the computed tables."""
+    try:
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(resultados)").fetchall()}
+        updated_at_select = "updated_at" if "updated_at" in columns else "NULL AS updated_at"
+        rows = conn.execute(
+            f"""
+            SELECT jornada, partido_id, local, visitante, goles_local, goles_visitante,
+                   status, fecha, hora, minuto, {updated_at_select}
+            FROM resultados
+            ORDER BY jornada, partido_id
+            """  # noqa: S608 - column name comes from the local schema allowlist
+        ).fetchall()
+        result_signature = tuple(tuple(row) for row in rows)
+    except Exception:
+        # A broken/migrating DB should not make the optional cache fatal.
+        result_signature = ()
+
+    try:
+        standings_columns = {row[1] for row in conn.execute("PRAGMA table_info(clasificacion)").fetchall()}
+        standings_fields = tuple(
+            field
+            for field in ("division", "equipo", "pj", "pg", "pe", "pp", "gf", "gc", "pts", "pos", "racha")
+            if field in standings_columns
+        )
+        if {"division", "equipo"}.issubset(standings_columns):
+            order_fields = tuple(field for field in ("division", "pos", "equipo") if field in standings_columns)
+            query = f"SELECT {', '.join(standings_fields)} FROM clasificacion ORDER BY {', '.join(order_fields)}"
+            standings_rows = conn.execute(query).fetchall()
+            standings_signature = tuple(tuple(row) for row in standings_rows)
+        else:
+            standings_signature = ()
+    except Exception:
+        # Older schemas may not have the complete table; result and file
+        # signatures still protect the primary sources in that case.
+        standings_signature = ()
+
+    match_fields = (
+        "id",
+        "partido_id",
+        "local",
+        "visitante",
+        "goles_local",
+        "goles_visitante",
+        "status",
+        "signo_actual",
+        "fecha_raw",
+        "fecha",
+        "hora",
+        "minuto",
+    )
+    match_signature = tuple(
+        sorted(
+            tuple(repr(match.get(field)) for field in match_fields)
+            for match in (partidos or [])
+            if isinstance(match, dict)
+        )
+    )
+
+    source_paths = [
+        runtime_data_path("standings_oficial.json"),
+        runtime_data_path("STANDINGS_LALIGA_BASE.json"),
+        runtime_data_path("STANDINGS_SEGUNDA_BASE.json"),
+        os.path.join(config.DATA_DIR, "LIVE_ALL_MATCHES_V3.json"),
+        os.path.join(config.BASE_DIR, "LIVE_ALL_MATCHES_V3.json"),
+        os.path.join(config.DATA_DIR, "LIVE_ALL_MATCHES.json"),
+    ]
+    try:
+        from ..services.daily_matches import history_path
+
+        source_paths.append(history_path())
+    except Exception:
+        pass
+    file_signature = []
+    for path in source_paths:
+        try:
+            stat = os.stat(path)
+            file_signature.append((path, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino, stat.st_size))
+        except OSError:
+            file_signature.append((path, 0, 0))
+
+    payload = (str(jornada or ""), result_signature, standings_signature, match_signature, tuple(file_signature))
+    return hashlib.sha256(repr(payload).encode("utf-8")).hexdigest()
+
+
+def _get_standings_cached(conn, partidos, team_logos, jornada=None):
+    """Return cached standings only while their DB/provider inputs are unchanged."""
+    cache_key = _standings_cache_source_signature(conn, jornada, partidos)
     now = time.time()
     if _STANDINGS_CACHE["data"] and now < _STANDINGS_CACHE["expires"] and _STANDINGS_CACHE["key"] == cache_key:
         return _STANDINGS_CACHE["data"]
     standings, standings_db = build_standings_payload(conn, partidos)
     persist_standings(conn, standings)
+    # persist_standings may update the DB fallback source used for official
+    # rows. Store the post-write signature so the next request can hit cache.
+    cache_key = _standings_cache_source_signature(conn, jornada, partidos)
     _STANDINGS_CACHE["data"] = (standings, standings_db)
     _STANDINGS_CACHE["expires"] = now + _STANDINGS_TTL
     _STANDINGS_CACHE["key"] = cache_key
@@ -202,6 +330,14 @@ def _etag_for(payload):
 
 @bp.route("/api/liga/data")
 def get_liga_data():
+    # create_app starts the live collector in the background. A request that
+    # wins that race waits a short moment (or serves the persisted snapshot)
+    # instead of answering a 503 that the browser turns into
+    # «Cargando el directo… Reintentando».
+    collector_response = _collector_warming_response()
+    if collector_response is not None:
+        return collector_response
+
     requested_jornada = request.args.get("j", "")
     conn = get_db()
     try:
@@ -219,14 +355,15 @@ def get_liga_data():
         if len(partidos) < 15:
             return _cold_start_response("La jornada todavía no tiene sus 15 partidos disponibles.")
         # Primera pintura fresca: si hay saques en ventana aun marcados NS
-        # (cold start con BD dormida), intenta traer el directo ahora mismo
-        # con tope de 6 s en vez de pintar "no empezado" hasta el refresh.
+        # (cold start con BD dormida) se lanza el scrape Q15 en segundo plano.
+        # La respuesta no espera: sirve la foto de la BD y el poll del directo
+        # recoge el resultado en cuanto el scrape escriba su cache.
         partidos = _maybe_refresh_stale_window(conn, jornada, partidos)
         # Directo es efímero; el resultado de una casilla de la quiniela queda
         # en su fila cuando el partido termina, incluso si el collector de BD
         # aún no ha guardado el FT definitivo.
         partidos = apply_verified_provider_scores(partidos)
-        standings, standings_db = _get_standings_cached(conn, partidos, team_logos)
+        standings, standings_db = _get_standings_cached(conn, partidos, team_logos, jornada=jornada)
         all_league_matches = build_all_league_matches(jornada, partidos, standings_db, team_logos)
         live_matches = build_live_matches(partidos, team_logos, standings_db)
         multi_league_leagues = build_multi_league_standings(standings, team_logos)
@@ -306,7 +443,7 @@ def get_liga_data():
                 max_jornada=max_jornada,
                 current_user_id=user.get("id"),
             )
-            competition_ranking = build_two_round_competition_ranking(
+            competition_ranking = build_competition_ranking(
                 conn,
                 jornada,
                 partidos,
@@ -368,9 +505,12 @@ def get_liga_data():
         if schema_error:
             logger.info("api_liga_data served with schema drift: %s", schema_error)
 
-        # ETag support
-        response_json = jsonify(validated).get_data(as_text=True)
-        etag = _etag_for(response_json)
+        # ETag support. Se serializa UNA sola vez y ese cuerpo sirve tanto para
+        # calcular el ETag como para responder: antes `jsonify` recorría el
+        # payload completo dos veces por petición (una para el hash y otra para
+        # la respuesta).
+        resp = jsonify(validated)
+        etag = _etag_for(resp.get_data(as_text=True))
         # Esta respuesta es POR USUARIO: `ticket_guardado`, `is_locked`,
         # `predicciones_actuales` e `is_admin` dependen de la sesion. Servirla con
         # `public` hacia que un CDN o un proxy compartido guardara el body y se lo
@@ -386,7 +526,6 @@ def get_liga_data():
             resp.headers["Vary"] = "Cookie"
             return resp
 
-        resp = jsonify(validated)
         resp.headers["ETag"] = etag
         resp.headers["Cache-Control"] = "private, no-cache, must-revalidate"
         resp.headers["Vary"] = "Cookie"
@@ -707,7 +846,7 @@ def get_standings():
         jornada = str(resolve_active_jornada(conn) or "1")
         team_logos = load_team_logos()
         partidos = build_jornada_matches(conn, jornada, team_logos)
-        standings, _ = _get_standings_cached(conn, partidos, team_logos)
+        standings, _ = _get_standings_cached(conn, partidos, team_logos, jornada=jornada)
         resp = jsonify({"jornada": jornada, "standings": standings, "today_madrid": today_madrid()})
         resp.headers["Cache-Control"] = "public, max-age=60, must-revalidate"
         return resp
@@ -731,7 +870,7 @@ def get_live():
         jornada = str(resolve_active_jornada(conn) or "1")
         team_logos = load_team_logos()
         partidos = build_jornada_matches(conn, jornada, team_logos)
-        _, standings_db = _get_standings_cached(conn, partidos, team_logos)
+        _, standings_db = _get_standings_cached(conn, partidos, team_logos, jornada=jornada)
         live_matches = build_live_matches(partidos, team_logos, standings_db)
         resp = jsonify({"jornada": jornada, "live_matches": live_matches, "today_madrid": today_madrid()})
         resp.headers["Cache-Control"] = "public, max-age=10, must-revalidate"
@@ -756,7 +895,7 @@ def get_matches():
         jornada = str(resolve_active_jornada(conn) or "1")
         team_logos = load_team_logos()
         partidos = build_jornada_matches(conn, jornada, team_logos)
-        _, standings_db = _get_standings_cached(conn, partidos, team_logos)
+        _, standings_db = _get_standings_cached(conn, partidos, team_logos, jornada=jornada)
         all_league_matches = build_all_league_matches(jornada, partidos, standings_db, team_logos)
         resp = jsonify(
             {

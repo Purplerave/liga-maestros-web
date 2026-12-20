@@ -14,7 +14,7 @@ actualizaba la fila.
 """
 
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import config
 from liga_maestros.db import migrations
@@ -127,6 +127,64 @@ def test_pending_window_ignores_long_finished_rows(tmp_path, monkeypatch):
 
     assert len(calls) == 1, "fuera de la ventana no se gastan llamadas extra"
     assert all("leagueId" not in c for c in calls)
+
+
+def test_monday_catchup_still_queries_unconfirmed_weekend_results(tmp_path, monkeypatch):
+    _patch_env(monkeypatch, tmp_path)
+    conn = sqlite3.connect(config.DB_PATH)
+    conn.row_factory = sqlite3.Row
+    _seed(conn, monkeypatch, tmp_path, "STALE", 1, 1)
+    # Simula el lunes, 48 horas después del inicio: el marcador del sábado no
+    # debe quedar congelado por haber vencido una ventana de 30 horas.
+    now = datetime.fromisoformat(f"{FECHA}T{HORA}") + timedelta(hours=48)
+    monkeypatch.setattr(highlightly, "madrid_now", lambda: now)
+    calls = []
+    _patch_feed(monkeypatch, calls)
+
+    matches = highlightly.fetch_highlightly_matches(FECHA, conn=conn, jornada=3, max_calls=4)
+    conn.close()
+
+    assert [m["id"] for m in matches] == [778899]
+    assert config.HIGHLIGHTLY_LEAGUES["SEGUNDA DIVISION"] in [c.get("leagueId") for c in calls if "leagueId" in c]
+
+
+def test_pending_liga_f_does_not_spend_calls_on_finished_mens_leagues(tmp_path, monkeypatch):
+    _patch_env(monkeypatch, tmp_path)
+    monkeypatch.setattr(highlightly, "HIGHLIGHTLY_PENDING_WINDOW_HOURS", 10000)
+    conn = sqlite3.connect(config.DB_PATH)
+    conn.row_factory = sqlite3.Row
+    migrations.ensure_core_tables(conn)
+    conn.executemany(
+        "INSERT INTO clasificacion (equipo, division) VALUES (?, ?)",
+        [("Levante", 1), ("Alavés", 1), ("Girona", 2), ("Granada", 2)],
+    )
+    conn.executemany(
+        """
+        INSERT INTO resultados (jornada, partido_id, local, visitante, goles_local,
+            goles_visitante, status, fecha, hora)
+        VALUES (3, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            (1, "Levante", "Alavés", 3, 3, "FT", FECHA, "14:00"),
+            (8, "Girona", "Granada", 1, 0, "FT", FECHA, "16:15"),
+            (11, "Valencia (F)", "Barcelona (F)", None, None, "STALE", FECHA, "16:30"),
+        ],
+    )
+    conn.commit()
+    calls = []
+
+    def fake_get_matches(params, headers):
+        calls.append(dict(params))
+        return []
+
+    monkeypatch.setattr(highlightly, "_highlightly_get_matches", fake_get_matches)
+    highlightly.fetch_highlightly_matches(FECHA, conn=conn, jornada=3, max_calls=4)
+    conn.close()
+
+    assert any("leagueName" in call for call in calls), "Liga F sigue teniendo consulta explícita"
+    assert not any("leagueId" in call for call in calls), (
+        "un resultado femenino pendiente no debe activar consultas redundantes de Primera y Segunda"
+    )
 
 
 def test_pending_call_respects_refresh_budget(tmp_path, monkeypatch):

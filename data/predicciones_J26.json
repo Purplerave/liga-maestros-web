@@ -1,0 +1,126 @@
+{
+  "created_at": "2026-12-04",
+  "fuente": "Líneas J26 aportadas por MrPurple (Pablo), Programa, Tecnotron, Grok, Sonia y Gemini, 04/12/2026. Tecnotron, Grok y Gemini con el superprompt (lo más probable por partido); las tres idénticas, incluido el pleno. Pleno del boleto unificado M-0 (mayoría: cuatro de seis líneas; Programa lleva 1-1, Sonia 2-1). Boleto pendiente de validación (sábado 5/12 por la mañana).",
+  "gemini": {
+    "nombre": "Gemini",
+    "signos": [
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "2",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "M-0"
+    ]
+  },
+  "grok": {
+    "nombre": "Grok",
+    "signos": [
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "2",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "M-0"
+    ]
+  },
+  "jornada": 26,
+  "mrpurple": {
+    "nombre": "MrPurple",
+    "signos": [
+      "2",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "2",
+      "X",
+      "1",
+      "2",
+      "2",
+      "X",
+      "2",
+      "2",
+      "M-0"
+    ]
+  },
+  "programa": {
+    "nombre": "Programa",
+    "signos": [
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "2",
+      "1",
+      "1",
+      "1",
+      "1",
+      "2",
+      "1",
+      "1",
+      "1",
+      "1-1"
+    ]
+  },
+  "sonia": {
+    "nombre": "Sonia",
+    "signos": [
+      "2",
+      "1",
+      "1",
+      "1",
+      "X",
+      "1",
+      "1",
+      "1",
+      "X",
+      "1",
+      "X",
+      "1",
+      "2",
+      "1",
+      "2-1"
+    ]
+  },
+  "tecnotron": {
+    "nombre": "Tecnotron",
+    "signos": [
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "2",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "M-0"
+    ]
+  },
+  "temporada": "2026-2027"
+}

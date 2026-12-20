@@ -316,6 +316,17 @@ function fixtureScheduleParts(match) {
     return { day: parsed[1].trim(), time: parsed[2], label };
 }
 
+function renderFixtureSchedule(match) {
+    const parts = fixtureScheduleParts(match);
+    const day = parts.day
+        ? `<span class="fixture-schedule-day">${escapeHtml(parts.day)}</span>`
+        : "";
+    const time = parts.time
+        ? `<span class="fixture-schedule-time">${escapeHtml(parts.time)}</span>`
+        : `<span class="fixture-schedule-time">Horario pendiente</span>`;
+    return `<span class="fixture-schedule${parts.time ? "" : " is-pending"}">${day}${time}</span>`;
+}
+
 function hasUnconfirmedFixtureResult(match) {
     const display = String(match?.marcador || match?.score || "").toLowerCase();
     return display.includes("pendiente de resultado") && !scoreOnly(display);
@@ -396,6 +407,15 @@ function plenoScoreKey(value) {
 function liveStage(match) {
     const st = String(match?.status || "").toUpperCase();
     if (st === "HT" || st === "HALF TIME BREAK") return "HT";
+    /* El colector de Highlightly escribe el descanso como status LIVE +
+       minuto "HT": mirar solo el estado dejaba esas filas como "LIVE" y el
+       descanso no se reconocia como etapa. El minuto tambien manda. */
+    const candidates = [match?.minuto, match?.minuto_live, match?.minute, match?.time];
+    for (const raw of candidates) {
+        const clean = String(raw ?? "").trim();
+        if (!clean || clean === "-" || clean === "—") continue;
+        if (/^(HT|DESC|DESCANSO|HALF)/i.test(clean)) return "HT";
+    }
     return "LIVE";
 }
 
