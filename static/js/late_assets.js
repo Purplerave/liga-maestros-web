@@ -35,7 +35,7 @@
 
     // Estilos de componentes que no existen en el primer pintado.
     const LATE_STYLES = [
-        ["late-onboarding-styles", versionedAsset("/static/css/onboarding.css", "onboarding-2")],
+        ["late-onboarding-styles", versionedAsset("/static/css/onboarding.css", "onboarding-3")],
         ["late-post-jornada-styles", versionedAsset("/static/css/components/post_jornada.css", "pj-2")],
     ];
 

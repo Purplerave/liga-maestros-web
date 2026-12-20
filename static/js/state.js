@@ -137,7 +137,7 @@ function hydrateHero() {
     if (arenaKicker) arenaKicker.textContent = `Jornada ${state.data.jornada}`;
     if (document.body.classList.contains("newspaper-ui")) {
         if (topbarKicker) topbarKicker.textContent = currentMainView() === "ALL" ? `Jornada ${state.data.jornada} · La Peña vs Maestros IA` : `Jornada ${state.data.jornada} - La Peña vs Maestros IA`;
-        if (topbarTitle) topbarTitle.textContent = currentMainView() === "ALL" ? "Centro de control" : title;
+        if (topbarTitle) topbarTitle.textContent = currentMainView() === "ALL" ? "Liga de Maestros" : title;
     } else {
         if (topbarTitle) topbarTitle.textContent = title;
         if (topbarKicker) topbarKicker.textContent = `Jornada ${state.data.jornada}`;
@@ -570,7 +570,7 @@ function updateAuthUI() {
     const navAuth = qs("user-profile-nav");
     if (!state.user) {
         if (navAuth) navAuth.innerHTML = state.data.auth_enabled === false
-            ? `<span class="login-btn topbar-login-btn is-disabled" title="Google OAuth pendiente de configurar">Login off</span>`
+            ? `<span class="login-btn topbar-login-btn is-disabled" title="Google OAuth pendiente de configurar">Acceso no disponible</span>`
             : `<a class="login-btn topbar-login-btn" href="/login/google">Entrar</a>`;
         return;
     }

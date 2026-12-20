@@ -1179,11 +1179,11 @@ function kawaiiCabeceraHtml(jornada, payload) {
     const boletoLabel = [payload?.boleto?.nombre, payload?.boleto?.concurso, cierreLabel].filter(Boolean).join(" · ");
     // `#cx-cd` es el nodo que rellena `startCoverCountdown()`: la cuenta atras
     // vuelve a estar viva en la barra de estado en vez de en un panel aparte.
-    return `<header class="kk-header" style="display:none">
-            <span class="kk-logo" aria-hidden="true">LM<br><small>SYS</small></span>
+    return `<header class="kk-header">
+            <span class="kk-logo" aria-hidden="true"><img src="${document.querySelector(".topbar-logo-badge img")?.src || "/static/img/liga_maestros_mark.svg"}" width="48" height="48" alt=""></span>
             <div class="kk-brand">
-                <p class="kk-kicker">CENTRO DE CONTROL · LA PEÑA vs MAESTROS IA</p>
-                <h1 class="kk-title">LIGA DE MAESTROS</h1>
+                <p class="kk-kicker">LA PEÑA · MAESTROS IA</p>
+                <h1 class="kk-title">La quiniela</h1>
                 <p class="kk-sub">Seguimiento de jornada en tiempo real</p>
             </div>
             <span class="kk-ticket-label">${escapeHtml(boletoLabel)}</span>
