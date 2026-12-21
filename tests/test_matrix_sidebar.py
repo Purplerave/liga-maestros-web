@@ -8,7 +8,7 @@ def test_directo_y_clasificacion_comparten_pagina():
     layout = page.select_one(".qm-layout")
     assert layout.select_one(".qm-matrix-main table")
     assert layout.select_one(".qm-sidebar #qm-live")
-    assert not layout.select_one("#qm-live").has_attr("open")
+    assert layout.select_one("#qm-live").has_attr("open")
     assert "Sin partidos en juego" in layout.select_one("#qm-live").get_text(" ")
     assert layout.select_one(".qm-rank-panel li").get_text(" ", strip=True) == "1 Beta 7"
 
@@ -33,3 +33,4 @@ def test_directo_muestra_marcador_y_minuto_en_la_portada():
     assert "Athletic Club" in live.get_text(" ")
     assert "1-0" in live.get_text(" ")
     assert "45" in live.get_text(" ")
+
