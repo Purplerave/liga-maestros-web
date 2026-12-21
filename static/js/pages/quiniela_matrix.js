@@ -166,7 +166,11 @@ document.addEventListener?.("change", event => {
 });
 document.addEventListener?.("click", event => {
     const panel = event.target.closest?.("[data-matrix-panel]");
-    if (panel) { matrixOpenPanel(panel.dataset.matrixPanel, panel); return; }
+    if (panel) {
+        if (panel.dataset.matrixPanel === "live") matrixFocusLive();
+        else matrixOpenPanel(panel.dataset.matrixPanel, panel);
+        return;
+    }
     const detail = event.target.closest?.("[data-matrix-detail]");
     if (detail) { matrixOpenDetail(detail.dataset.matrixDetail, detail); return; }
     const toggle = event.target.closest?.("[data-matrix-mode]");
@@ -207,4 +211,44 @@ function matrixOpenPanel(kind, trigger) {
     dialog.addEventListener("close", () => { dialog.remove(); if (trigger.isConnected) trigger.focus({ preventScroll: true }); }, { once: true });
     dialog.showModal();
 }
+
+function matrixLivePanelHtml() {
+    const matches = kawaiiLiveMatches();
+    const items = matches.map(match => {
+        const home = _matchSideName(match, "home") || "—";
+        const away = _matchSideName(match, "away") || "—";
+        const score = _liveScoreText(match) || "—";
+        const minute = _liveMinuteLabel(match) || "En juego";
+        const slot = kawaiiQuinielaSlot(match);
+        const competition = _liveCompLabel(match);
+        return '<li><div class="qm-live-teams"><b>' + escapeHtml(home) + '</b><b>' + escapeHtml(away) +
+            '</b></div><strong class="qm-live-score">' + escapeHtml(String(score)) +
+            '</strong><small class="qm-live-meta">' + escapeHtml(String(minute)) +
+            (slot ? ' · Casilla ' + slot : '') + (competition ? ' · ' + escapeHtml(competition) : '') + '</small></li>';
+    }).join("");
+    return '<details id="qm-live" class="qm-side-card qm-live-panel"' + (matches.length ? ' open' : '') + '>' +
+        '<summary><span><i class="qm-live-dot' + (matches.length ? ' is-active' : '') + '" aria-hidden="true"></i>Directo</span>' +
+        '<b>' + matches.length + ' en juego</b></summary>' +
+        (matches.length ? '<ul class="qm-live-list">' + items + '</ul>' : '<p class="qm-side-empty">Sin partidos en juego.</p>') +
+        '</details>';
+}
+
+function matrixRankingPanelHtml() {
+    const rows = coverRankingRows();
+    const items = rows.slice(0, 6).map((row, index) => '<li><span class="qm-rank-position">' + (index + 1) +
+        '</span><b>' + escapeHtml(row.name) + '</b><strong>' + row.total + '</strong></li>').join("");
+    return '<section class="qm-side-card qm-rank-panel" aria-label="Clasificación">' +
+        '<h2>Clasificación <small>Pts.</small></h2>' +
+        (items ? '<ol>' + items + '</ol>' : '<p class="qm-side-empty">Aún no hay boletos enviados.</p>') +
+        '<button type="button" data-matrix-panel="rank">Ver clasificación completa</button></section>';
+}
+
+function matrixFocusLive() {
+    const panel = document.getElementById("qm-live");
+    if (!panel) return;
+    panel.open = true;
+    panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    panel.querySelector("summary")?.focus({ preventScroll: true });
+}
+
 
