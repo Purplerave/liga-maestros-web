@@ -53,7 +53,7 @@
             .qm-start-layout { display: flex; flex-direction: column-reverse; }
         }
     </style>
-    <link rel="preload" as="script" fetchpriority="low" href="{{ url_for('main.static_files', filename='js/pages/quiniela_matrix.js', v=assets_v ~ '-matrix-2') }}">
+    <link rel="preload" as="script" fetchpriority="low" href="{{ url_for('main.static_files', filename='js/pages/quiniela_matrix.js', v=assets_v ~ '-matrix-3') }}">
     <link rel="preload" as="script" fetchpriority="low" href="{{ url_for('main.static_files', filename='js/pages/cover_page.js', v=assets_v ~ '-cover-page-101') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -66,7 +66,7 @@
     <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/tokens.css', v=assets_v ~ '-design-1') }}">
     <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/base.css', v=assets_v ~ '-design-1') }}">
     <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/layout.css', v=assets_v ~ '-design-1') }}">
-    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/components.css', v=assets_v ~ '-design-2') }}">
+    <link rel="stylesheet" href="{{ url_for('main.static_files', filename='css/components.css', v=assets_v ~ '-design-3') }}">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"></noscript>
 </head>
 <body class="newspaper-ui quiniela-focus newspaper-cover-active" data-jornada="{{ jornada }}" data-assets-v="{{ assets_v }}">
@@ -200,7 +200,7 @@
     <script defer src="{{ url_for('main.static_files', filename='js/core/scroll_lock.js', v=assets_v ~ '-scroll-lock-1') }}"></script>
     <script defer src="{{ url_for('main.static_files', filename='js/state.js', v=assets_v ~ '-state-15') }}"></script>
     <script defer src="{{ url_for('main.static_files', filename='js/logos.js', v=assets_v ~ '-logos-1') }}"></script>
-    <script defer src="{{ url_for('main.static_files', filename='js/navigation.js', v=assets_v ~ '-navigation-24') }}"></script>
+    <script defer src="{{ url_for('main.static_files', filename='js/navigation.js', v=assets_v ~ '-navigation-25') }}"></script>
     <script defer src="{{ url_for('main.static_files', filename='js/live.js', v=assets_v ~ '-live-3') }}"></script>
     <script defer src="{{ url_for('main.static_files', filename='js/arena.js', v=assets_v ~ '-arena-18') }}"></script>
     <script defer src="{{ url_for('main.static_files', filename='js/events.js', v=assets_v ~ '-events-24') }}"></script>
@@ -215,5 +215,6 @@
             data-sw-url="{{ url_for('main.static_files', filename='sw.js', v=assets_v) }}"></script>
 </body>
 </html>
+
 
 
