@@ -232,3 +232,56 @@ body:has(.qm-page) .topbar-logo-badge { background: var(--bg-subtle); }
 
 }
 
+@layer components {
+.qm-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; align-items: start; gap: 12px; }
+.qm-matrix-main, .qm-sidebar { min-width: 0; }
+.qm-sidebar { display: grid; gap: 10px; }
+.qm-side-card {
+  border: 1px solid var(--line); border-radius: 12px; background: var(--bg-surface);
+  color: var(--ink); overflow: hidden;
+}
+.qm-live-panel summary, .qm-rank-panel h2 {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 11px 12px; font-size: .9rem; font-weight: 700;
+}
+.qm-live-panel summary { cursor: pointer; list-style: none; }
+.qm-live-panel summary::-webkit-details-marker { display: none; }
+.qm-live-panel summary span { display: flex; align-items: center; gap: 7px; }
+.qm-live-panel summary > b, .qm-rank-panel h2 small { font-size: .7rem; color: var(--muted); font-weight: 600; }
+.qm-live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.qm-live-dot.is-active { background: var(--qm-live); box-shadow: 0 0 0 3px #91c5ff25; }
+.qm-live-list, .qm-rank-panel ol { margin: 0; padding: 0; list-style: none; }
+.qm-live-list { max-height: min(38vh, 360px); overflow: auto; }
+.qm-live-list li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px;
+  padding: 8px 12px; border-top: 1px solid var(--line);
+}
+.qm-live-teams b { display: block; font-size: .78rem; line-height: 1.3; }
+.qm-live-score { align-self: center; font-variant-numeric: tabular-nums; color: var(--qm-live); }
+.qm-live-meta { grid-column: 1 / -1; color: var(--muted); font-size: .68rem; }
+.qm-side-empty { margin: 0; padding: 0 12px 10px; font-size: .78rem; color: var(--muted); }
+.qm-rank-panel ol li {
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px;
+  border-top: 1px solid var(--line); font-size: .8rem;
+}
+.qm-rank-position { color: var(--muted); min-width: 16px; }
+.qm-rank-panel ol strong { margin-left: auto; color: var(--qm-hit); font-variant-numeric: tabular-nums; }
+.qm-rank-panel button {
+  width: calc(100% - 24px); margin: 8px 12px 12px; padding: 6px;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--bg-subtle); color: var(--ink); font-size: .75rem;
+}
+@media (min-width: 1101px) {
+  .qm-tools [data-matrix-panel="live"] { display: none; }
+}
+@media (max-width: 1100px) {
+  .qm-layout, .qm-sidebar { display: contents; }
+  .qm-layout { display: flex; flex-direction: column; gap: 9px; }
+  .qm-layout > .qm-matrix-main, .qm-layout .qm-side-card { width: 100%; }
+  .qm-live-panel { order: 0; }
+  .qm-matrix-main { order: 1; }
+  .qm-rank-panel { order: 2; }
+  .qm-live-list { max-height: 220px; }
+}
+}
+
+
