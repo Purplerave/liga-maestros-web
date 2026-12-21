@@ -1224,13 +1224,18 @@ function captureCoverUi(container) {
             }
         }
     }
-    return { scroll, archiveOpen, focus };
+    const live = container.querySelector("#qm-live");
+    return { scroll, archiveOpen, focus, liveOpen: live?.open, liveCount: live?.querySelectorAll("li").length };
 }
 
 function restoreCoverUi(container, snapshot) {
     if (!snapshot) return;
     const archive = container.querySelector(".kk-archive-card");
     if (archive) archive.open = snapshot.archiveOpen;
+    const live = container.querySelector("#qm-live");
+    if (live && snapshot.liveOpen !== undefined && !(snapshot.liveCount === 0 && live.querySelectorAll("li").length)) {
+        live.open = snapshot.liveOpen;
+    }
     snapshot.scroll.forEach(({ selector, left, top }) => {
         const node = container.querySelector(selector);
         if (node) { node.scrollLeft = left; node.scrollTop = top; }
@@ -1244,10 +1249,14 @@ function renderNewspaperCoverPageV3() {
     const editable = kawaiiPuedeEditarLinea();
     const hint = editable ? '<p class="kk-hint">Marca tus signos y guarda el boleto con el botón superior.</p>' : "";
     return '<div class="cx kk-page qm-page"><div class="kk-wrap">' +
-        matrixStatusHtml(jornada, payload) + hint + matrixTableHtml(payload) +
+        matrixStatusHtml(jornada, payload) + hint +
+        '<div class="qm-layout"><div class="qm-matrix-main">' + matrixTableHtml(payload) + '</div>' +
+        '<aside class="qm-sidebar" aria-label="Seguimiento de jornada">' +
+        matrixLivePanelHtml() + matrixRankingPanelHtml() + '</aside></div>' +
         '<details class="kk-card kk-history-card kk-archive-card qm-secondary">' +
         '<summary class="kk-archive-summary">Historial anterior</summary>' +
         '<div id="historial-duelo-body" class="historial-duelo-body"><div class="kk-empty">Cargando estadísticas…</div></div>' +
         '</details></div></div>';
 }
+
 
