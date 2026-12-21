@@ -1199,7 +1199,7 @@ function kawaiiCabeceraHtml(jornada, payload) {
    editar una columna situada fuera de la pantalla del móvil. */
 function captureCoverUi(container) {
     if (!container?.querySelector?.(".kk-page")) return null;
-    const selectors = [".cx-sv-scroll", ".kk-live-list", ".kk-rank-list", ".cp-stats-card"];
+    const selectors = [".qm-scroll", ".cx-sv-scroll", ".kk-live-list", ".kk-rank-list", ".cp-stats-card"];
     const scroll = selectors.flatMap(selector => {
         const node = container.querySelector(selector);
         return node ? [{ selector, left: node.scrollLeft, top: node.scrollTop }] : [];
@@ -1215,7 +1215,13 @@ function captureCoverUi(container) {
         } else if (active.matches(".kk-sign[data-pleno]") && /^\d{1,2}$/.test(idx)) {
             focus = `.kk-sign[data-match-idx="${idx}"][data-pleno]`;
         } else {
-            focus = [...selectors, ".kk-live-head", ".kk-archive-summary"].find(selector => active.matches(selector)) || "";
+            if (active.matches("[data-matrix-detail]") && /^\d{1,2}$/.test(active.dataset.matrixDetail || "")) {
+                focus = '[data-matrix-detail="' + active.dataset.matrixDetail + '"]';
+            } else if (active.matches("[data-matrix-select]")) {
+                focus = '[data-matrix-select="' + active.dataset.matrixSelect + '"]';
+            } else {
+                focus = [...selectors, ".kk-live-head", ".kk-archive-summary"].find(selector => active.matches(selector)) || "";
+            }
         }
     }
     return { scroll, archiveOpen, focus };
@@ -1236,54 +1242,12 @@ function renderNewspaperCoverPageV3() {
     const payload = simpleViewPayload();
     const jornada = state.data?.jornada || state.jornada || "1";
     const editable = kawaiiPuedeEditarLinea();
-    const aviso = state.user
-        ? (editable
-            ? `<p class="kk-hint">Marca tus signos en la columna <b>Tu</b> y guarda con el botón de arriba.</p>`
-            : "")
-        : "";
-
-    const liveAside = kawaiiLiveAsideHtml();
-    const hasLive = kawaiiLiveMatches().length > 0;
-    const resueltos = simpleViewRows(payload).filter(row => row && !row.is_pleno && row.has_result).length;
-    const progreso = `<span class="kk-tag" title="Casillas de la jornada con resultado verificado">${resueltos}/14 CON RESULTADO</span>`;
-
-    /* MAQUETACIÓN — dos zonas y nada más:
-       · .kk-main  → ZONA IZQUIERDA: la tabla de 15 partidos (72-75 % del ancho).
-       · .cp-rail  → ZONA DERECHA: directo, clasificación y rendimiento apilados.
-       El contenedor intermedio `.kk-layout` es el grid real; `.kk-wrap` solo
-       apila barra de estado + layout. Así la columna derecha crece con su
-       contenido y no queda hueco entre módulos. */
-    return `<div class="cx kk-page${hasLive ? " has-live" : ""}">
-        <div class="kk-wrap">
-            ${kawaiiCabeceraHtml(jornada, payload)}
-            <div class="kk-layout">
-                <div class="kk-main">
-                    <section class="kk-card kk-table-card" aria-label="Quiniela de la jornada">
-                        <h2 class="kk-card-title">
-                            <span class="kk-card-kicker">PRONÓSTICOS</span>
-                            Jornada ${escapeHtml(String(jornada))}
-                            <span class="kk-tag">14 CASILLAS + PLENO AL 15</span>
-                            ${progreso}
-                        </h2>
-                        ${aviso}
-                        ${simpleViewHtml()}
-                    </section>
-                    <details class="kk-card kk-history-card kk-archive-card">
-                        <summary class="kk-archive-summary"><span><span class="kk-card-kicker">ARCHIVO</span>Historial anterior</span><span class="kk-tag">guardado · fuera de clasificación</span></summary>
-                        <div id="historial-duelo-body" class="historial-duelo-body"><div class="kk-empty">Cargando estadísticas…</div></div>
-                    </details>
-                </div>
-                <div class="cp-rail">
-                    ${liveAside}
-                    <section class="kk-card kk-rank-card" aria-label="Clasificación de la competición">
-                        <h2 class="kk-card-title"><span class="kk-card-kicker">COMPETICIÓN</span>Clasificación <span class="kk-tag">${(state.data?.simple_view?.competition_ranking?.jornadas || []).length} JORNADAS</span></h2>
-                        <div class="kk-rank-list" role="region" aria-label="Tabla de clasificación" tabindex="0">${kawaiiRankingListHtml()}</div>
-                    </section>
-                    ${kawaiiStatsHtml()}
-                </div>
-            </div>
-            <footer class="kk-foot">LIGA DE MAESTROS · FEED DE RESULTADOS VERIFICADOS · DATOS ACTUALIZADOS AUTOMÁTICAMENTE</footer>
-        </div>
-    </div>`;
+    const hint = editable ? '<p class="kk-hint">Marca tus signos y guarda el boleto con el botón superior.</p>' : "";
+    return '<div class="cx kk-page qm-page"><div class="kk-wrap">' +
+        matrixStatusHtml(jornada, payload) + hint + matrixTableHtml(payload) +
+        '<details class="kk-card kk-history-card kk-archive-card qm-secondary">' +
+        '<summary class="kk-archive-summary">Historial anterior</summary>' +
+        '<div id="historial-duelo-body" class="historial-duelo-body"><div class="kk-empty">Cargando estadísticas…</div></div>' +
+        '</details></div></div>';
 }
 
