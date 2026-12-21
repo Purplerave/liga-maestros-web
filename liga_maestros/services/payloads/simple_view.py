@@ -58,11 +58,7 @@ def _load_ticket_scrape(jornada):
     ):
         if not base_dir:
             continue
-        path = (
-            os.path.join(base_dir, "data", name)
-            if base_dir == config.BASE_DIR
-            else os.path.join(base_dir, name)
-        )
+        path = os.path.join(base_dir, "data", name) if base_dir == config.BASE_DIR else os.path.join(base_dir, name)
         if not os.path.exists(path):
             continue
         try:
@@ -97,9 +93,7 @@ def _prediction_signs_by_column(conn, jornada):
             continue
         if not 1 <= partido_id <= 15:
             continue
-        signs.setdefault(str(uid).lower(), ["-"] * 15)[partido_id - 1] = str(
-            row["signo"] or "-"
-        )
+        signs.setdefault(str(uid).lower(), ["-"] * 15)[partido_id - 1] = str(row["signo"] or "-")
     return signs
 
 
@@ -113,9 +107,7 @@ def _column_ids(contract, signs, jornada, max_jornada, current_user_id=None):
         return list(HISTORICAL_COLUMNS)
 
     def has_line(uid):
-        return any(
-            str(sign or "").strip() not in ("", "-") for sign in signs.get(uid, [])
-        )
+        return any(str(sign or "").strip() not in ("", "-") for sign in signs.get(uid, []))
 
     columns = []
     for uid in CURRENT_MASTER_COLUMNS:
@@ -188,9 +180,7 @@ def build_simple_view_payload(
     programa_no_juega = jornada_num == 18
     if programa_no_juega:
         signs_by_column["programa"] = ["-"] * 15
-    column_ids = _column_ids(
-        contract, signs_by_column, jornada, max_jornada, current_user_id
-    )
+    column_ids = _column_ids(contract, signs_by_column, jornada, max_jornada, current_user_id)
     yo = str(current_user_id or "").strip().lower()
 
     columns = []
@@ -199,10 +189,8 @@ def build_simple_view_payload(
         columns.append(
             {
                 "id": uid,
-                "name": names.get(uid)
-                or ("Meta AI" if uid == "meta_ai" else public_contest_name(uid, {})),
-                "es_pena": uid
-                in {str(x).lower() for x in contract.get("pena_ids", [])},
+                "name": names.get(uid) or ("Meta AI" if uid == "meta_ai" else public_contest_name(uid, {})),
+                "es_pena": uid in {str(x).lower() for x in contract.get("pena_ids", [])},
                 "es_mia": bool(yo) and uid == "mrpurple",
                 "sin_linea": not any(str(s) not in ("", "-") for s in line),
                 "estado": "no-juega" if uid == "programa" and programa_no_juega else "",
@@ -261,9 +249,7 @@ def build_simple_view_payload(
                 "local": str(match.get("local") or ""),
                 "visitante": str(match.get("visitante") or ""),
                 "fecha": str(match.get("fecha") or "")[:10],
-                "hora": ""
-                if str(match.get("hora") or "").strip() in ("-", "—")
-                else str(match.get("hora") or ""),
+                "hora": "" if str(match.get("hora") or "").strip() in ("-", "—") else str(match.get("hora") or ""),
                 "cuando": _when_label(match),
                 "status": str(match.get("status") or "NS"),
                 "en_juego": en_juego,
@@ -312,12 +298,8 @@ def build_simple_view_ranking(payload):
             return (row.get("picks") or {}).get(_uid) or {}
 
         hits = sum(1 for row in previas if _picks_de(row).get("hit") is True)
-        quince_previas_acertadas = len(previas) == 14 and all(
-            _picks_de(row).get("hit") is True for row in previas
-        )
-        acierta_pleno = (
-            pleno_pick is not None and (pleno_pick.get(uid) or {}).get("hit") is True
-        )
+        quince_previas_acertadas = len(previas) == 14 and all(_picks_de(row).get("hit") is True for row in previas)
+        acierta_pleno = pleno_pick is not None and (pleno_pick.get(uid) or {}).get("hit") is True
         total = hits + (1 if quince_previas_acertadas and acierta_pleno else 0)
         ranking[uid] = {
             "total": total,
@@ -410,18 +392,14 @@ def build_competition_ranking(
             participant["por_jornada"][str(number)] = score
             participant["total"] += score
 
-    rows = sorted(
-        participants.values(), key=lambda row: (-row["total"], row["name"].casefold())
-    )
+    rows = sorted(participants.values(), key=lambda row: (-row["total"], row["name"].casefold()))
     return {"jornadas": rounds, "rows": rows}
 
 
 def add_competition_roster_columns(payload, competition_ranking, current_user_id=None):
     """Keep the new-competition roster visible even before this week's pick is saved."""
     payload = payload or {}
-    existing = {
-        str(column.get("id") or "").lower() for column in payload.get("columns", [])
-    }
+    existing = {str(column.get("id") or "").lower() for column in payload.get("columns", [])}
     additions = []
     for participant in (competition_ranking or {}).get("rows", []):
         uid = str(participant.get("id") or "").strip().lower()
