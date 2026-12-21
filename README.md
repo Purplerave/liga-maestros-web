@@ -143,3 +143,8 @@ Ver [CONTRIBUTING.md](CONTRIBUTING.md) para setup, convenciones y proceso de PR.
 # deploy trigger 08/27/2026 12:04:03
 
 # retry 08/27/2026 12:15:02
+
+## Frontend de producción
+
+La interfaz principal se sirve desde Flask con Jinja2 en `templates/` y JavaScript y CSS en `static/`. La matriz de resultados se mantiene en esa interfaz. `frontend/` contiene el proyecto Next.js paralelo y no forma parte de este flujo de entrega. Véase ADR-0002.
+

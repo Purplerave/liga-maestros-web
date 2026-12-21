@@ -38,7 +38,7 @@ const sandbox = {
     input, cached, match,
 };
 vm.createContext(sandbox);
-for (const file of ['static/js/utils.js', 'static/js/state.js', 'static/js/pages/cover_page.js']) {
+for (const file of ['static/js/utils.js', 'static/js/state.js', 'static/js/pages/quiniela_matrix.js', 'static/js/pages/cover_page.js']) {
     vm.runInContext(fs.readFileSync(file, 'utf8'), sandbox, { filename: file });
 }
 vm.runInContext(`
@@ -48,6 +48,7 @@ vm.runInContext(`
     state.q15DirectoJornada = String(input.jornada);
     globalThis.result = {
         html: renderNewspaperCoverPageV3(),
+        panels: kawaiiLiveAsideHtml() + '<div class="kk-rank-list" tabindex="0">' + kawaiiRankingListHtml() + '</div>' + kawaiiStatsHtml(),
         events: match ? kawaiiLiveEventsHtml(match) : null,
         item: match ? kawaiiLiveItemHtml(match) : null,
     };
@@ -125,12 +126,18 @@ def competition_payload():
 
 
 def test_clasificacion_usa_puntuacion_jornadas_aciertos_y_movimiento_real():
-    soup = BeautifulSoup(cover_render(competition_payload())["html"], "html.parser")
-    assert len(soup.select(".cx-sv-body .cx-sv-row")) == 14
-    assert len(soup.select(".cx-sv-pleno .is-pleno")) == 1
-    assert [el.get_text(strip=True) for el in soup.select("th.cx-sv-col")] == ["Alfa", "Beta", "Gamma", "Delta & Co"]
+    soup = BeautifulSoup(cover_render(competition_payload())["panels"], "html.parser")
+    matrix = BeautifulSoup(cover_render(competition_payload())["html"], "html.parser")
+    assert len(matrix.select(".qm-row:not(.qm-pleno)")) == 14
+    assert len(matrix.select(".qm-pleno")) == 1
+    assert [el.select_one("span").get_text(strip=True) for el in matrix.select("th.qm-column")] == [
+        "Alfa",
+        "Beta",
+        "Gamma",
+        "Delta & Co",
+    ]
+    assert matrix.select_one("[data-matrix-panel=rank]")
     assert soup.select_one(".lm-live-fold").has_attr("open")
-    assert "has-live" not in soup.select_one(".kk-page")["class"]
     assert "SIN PARTIDOS EN JUEGO" in soup.select_one(".kk-live-aside").get_text(" ")
     rows = soup.select("tbody .cp-st-row")
     assert [row.select_one(".cp-st-name").get_text(strip=True) for row in rows] == [
@@ -147,7 +154,6 @@ def test_clasificacion_usa_puntuacion_jornadas_aciertos_y_movimiento_real():
     assert "Sin posición anterior" in rows[3].select_one(".cp-st-trend span")["title"]
     assert "PLENO EXACTO: Beta" in soup.select_one(".cp-stats-foot").get_text(" ", strip=True)
     assert "J17 — J19 2" in soup.select(".cp-cmp-serie")[-1].get_text(" ", strip=True)
-    assert "desplázate horizontalmente" in soup.select_one(".cx-sv-scroll")["aria-label"]
 
 
 def test_empates_se_ordenan_y_el_mejor_compartido_no_inventa_un_ganador():
@@ -158,7 +164,7 @@ def test_empates_se_ordenan_y_el_mejor_compartido_no_inventa_un_ganador():
     view["totals"]["a"]["aciertos"] = 2
     for row in view["rows"][:2]:
         row["picks"]["a"].update(signo="1", hit=True)
-    soup = BeautifulSoup(cover_render(payload)["html"], "html.parser")
+    soup = BeautifulSoup(cover_render(payload)["panels"], "html.parser")
     rows = soup.select("tbody .cp-st-row")
     assert [row.select_one(".cp-st-name").get_text(strip=True) for row in rows[:2]] == ["Alfa", "Beta"]
     assert [row.select_one(".cp-st-trend").get_text(strip=True) for row in rows[:2]] == ["=", "▲ 1"]
@@ -168,7 +174,7 @@ def test_empates_se_ordenan_y_el_mejor_compartido_no_inventa_un_ganador():
     tied["simple_view"]["competition_ranking"]["rows"][1].update(total=4, por_jornada={"17": 1, "19": 3})
     for row in tied["simple_view"]["rows"][3:6]:
         row["picks"]["b"].update(signo="2", hit=False)
-    soup = BeautifulSoup(cover_render(tied)["html"], "html.parser")
+    soup = BeautifulSoup(cover_render(tied)["panels"], "html.parser")
     leader = soup.select_one(".cp-kpi.is-hot b")
     assert leader.get_text(strip=True) == "Empate (2)"
     assert leader["title"] == "Beta, Gamma"
@@ -183,7 +189,7 @@ def test_sin_resultados_no_inventa_aciertos_ni_lideres():
     payload["simple_view"]["totals"] = {key: {"aciertos": 0, "jugados": 0} for key in "abcd"}
     payload["simple_view"]["competition_ranking"] = {"jornadas": [], "rows": []}
     payload["simple_view"]["pleno"] = {}
-    soup = BeautifulSoup(cover_render(payload)["html"], "html.parser")
+    soup = BeautifulSoup(cover_render(payload)["panels"], "html.parser")
     assert not soup.select("tbody .cp-st-row")
     assert "La clasificación aparecerá" in soup.select_one(".kk-rank-list").get_text(" ")
     assert [el.get_text(strip=True) for el in soup.select(".cp-cmp-val")] == ["—"] * 4
@@ -210,8 +216,8 @@ def test_directo_muestra_minuto_y_estado_de_descanso_y_permanece_accesible():
     assert item.select_one(".kk-live-score").get_text(strip=True) == "1-0"
     assert item.select_one(".kk-live-min").get_text(strip=True) == "45'"
     assert item.select_one(".kk-live-stage").get_text(strip=True) == "DESCANSO"
-    soup = BeautifulSoup(rendered["html"], "html.parser")
-    assert "has-live" in soup.select_one(".kk-page")["class"]
+    soup = BeautifulSoup(rendered["panels"], "html.parser")
+    assert BeautifulSoup(rendered["html"], "html.parser").select_one("[data-matrix-panel=live]")
     assert soup.select_one(".kk-live-list")["tabindex"] == "0"
     assert soup.select_one(".kk-rank-list")["tabindex"] == "0"
 

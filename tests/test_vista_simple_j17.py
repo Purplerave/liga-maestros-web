@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 COVER = ROOT / "static" / "js" / "pages" / "cover_page.js"
 UTILS = ROOT / "static" / "js" / "utils.js"
 STATE = ROOT / "static" / "js" / "state.js"
+MATRIX = ROOT / "static" / "js" / "pages" / "quiniela_matrix.js"
 
 LINEA_TECNOTRON = ["2", "1", "1", "1", "2", "2", "1", "1", "2", "2", "X", "2", "2", "1", "2-1"]
 LINEA_PROGRAMA = ["2", "1", "1", "1", "1", "2", "1", "1", "2", "1", "1", "1", "2", "2", "1-0"]
@@ -563,7 +564,7 @@ const sandbox = {
     CSS: { escape: (s) => String(s) },
 };
 vm.createContext(sandbox);
-for (const path of [UTILS_PATH, STATE_PATH, COVER_PATH]) {
+for (const path of [UTILS_PATH, STATE_PATH, MATRIX_PATH, COVER_PATH]) {
     vm.runInContext(fs.readFileSync(path, "utf8"), sandbox, { filename: path });
 }
 const payload = JSON.parse(PAYLOAD_JSON);
@@ -590,19 +591,21 @@ def _render_cover(state_data):
     script = (
         _HARNESS.replace("UTILS_PATH", json.dumps(str(UTILS)))
         .replace("STATE_PATH", json.dumps(str(STATE)))
+        .replace("MATRIX_PATH", json.dumps(str(MATRIX)))
         .replace("COVER_PATH", json.dumps(str(COVER)))
         .replace("PAYLOAD_JSON", json.dumps(json.dumps(state_data)))
     )
     result = subprocess.run(
         ["node", "-e", script],
         cwd=ROOT,
-        check=True,
+        check=False,
         capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
         timeout=120,
     )
+    assert result.returncode == 0, result.stderr
     return result.stdout
 
 
@@ -612,6 +615,12 @@ def portada_j17():
     _marca_resultado(conn, 9, 1, 0)
     _marca_resultado(conn, 12, 1, 0)
     simple_view = _payload(conn)
+    simple_view["boleto"] = {
+        "nombre": "SELAE 18",
+        "concurso": "2026/63",
+        "cierre": "sábado 13:00",
+        "cierre_estimado": True,
+    }
     partidos = build_jornada_matches(conn, "17", {})
     state_data = {
         "jornada": "17",
@@ -628,19 +637,13 @@ def portada_j17():
     return state_data, partidos, _render_cover(state_data)
 
 
-def test_a_la_vista_por_defecto_se_le_ven_exactamente_las_cinco_columnas(portada_j17):
+def test_a_la_vista_por_defecto_se_le_ven_las_cinco_columnas(portada_j17):
     _, _, html = portada_j17
-    cabeceras = re.findall(r'class="cx-sv-col" data-col="([^"]+)"', html)
+    cabeceras = re.findall(r'<th scope="col" class="qm-column[^"]*" data-matrix-column="([^"]+)"', html)
     assert cabeceras == COLUMN_IDS
-    assert html.count('class="cx-sv-col"') == 5
-    assert "MrPurple" in html and "Programa" in html and "Tecnotron" in html and "Grok" in html and "Sonia" in html
-    # 14 casillas + el pleno, con su total al pie.
-    assert html.count('class="cx-sv-row"') == 14
-    assert html.count('class="cx-sv-row is-pleno"') == 1
-    assert "TOTAL · 14 CASILLAS SIN PLENO" in html
-    # El pleno va en su propio cuerpo de tabla, separado del total.
-    assert '<tbody class="cx-sv-pleno">' in html
-    # Y el boleto, con el cierre marcado como estimado y sin bote.
+    assert len(re.findall(r'<tr class="qm-row" ', html)) == 14
+    assert len(re.findall(r'<tr class="qm-row qm-pleno" ', html)) == 1
+    assert "Pleno al 15 · goles exactos" in html
     assert "SELAE 18" in html and "2026/63" in html and "(estimado)" in html
     assert "€" not in html and "importe" not in html.lower()
 
@@ -662,48 +665,41 @@ def test_la_portada_pinta_las_columnas_dinamicas_que_devuelve_el_backend():
         },
     }
     html = _render_cover(state_data)
-
-    columns = re.findall(r'class="cx-sv-col" data-col="([^\"]+)"', html)
+    columns = re.findall(r'<th scope="col" class="qm-column[^"]*" data-matrix-column="([^"]+)"', html)
     assert columns == ["programa", "tecnotron", "meta_ai"]
     assert "Sonia" not in html and "MrPurple" not in html
     assert "Meta AI" in html
 
 
+def _matrix_row(html, id):
+    match = re.search(r'<tr class="qm-row(?: qm-pleno)?" data-id="' + str(id) + r'">.*?</tr>', html, re.S)
+    assert match, f"No aparece la casilla {id}"
+    return match.group(0)
+
+
 def test_b_las_casillas_pintan_aciertos_y_fallos_sin_dobles(portada_j17):
     _, _, html = portada_j17
-    fila = re.search(r'<tr class="cx-sv-row" data-id="9">.*?</tr>', html, re.S)
-    assert fila, "la casilla 9 no se pinta"
-    celda = re.search(r'<td class="[^"]*" title="Tecnotron: 2, fallo">.*?</td>', fila.group(0), re.S)
-    assert celda, "la celda simple de Tecnotron en la 9 no aparece"
-    assert "is-double" not in celda.group(0) and "is-miss" in celda.group(0)
-    assert "✗" in celda.group(0)
-
-    fila12 = re.search(r'<tr class="cx-sv-row" data-id="12">.*?</tr>', html, re.S)
-    celda12 = re.search(r'<td class="[^"]*" title="Tecnotron: 2, fallo">.*?</td>', fila12.group(0), re.S)
-    assert celda12 and "is-double" not in celda12.group(0)
-    assert "✗" in celda12.group(0)
-    assert not re.search(r"cx-sv-cell[^>]*is-double", html)
+    for id in (9, 12):
+        fila = _matrix_row(html, id)
+        celda = re.search(r'<td class="qm-cell" data-matrix-column="tecnotron".*?</td>', fila, re.S)
+        assert celda and "qm-miss" in celda.group(0)
+        assert "<b>2</b>" in celda.group(0)
+        assert 'aria-label="Fallo: 2,' in celda.group(0)
 
 
 def test_c_el_pleno_se_pinta_con_goles_y_su_acierto(portada_j17):
     _, _, html = portada_j17
-    assert '<tbody class="cx-sv-pleno">' in html
-    assert "PLENO AL 15 · GOLES EXACTOS" in html
-    assert "Athletic" in html and "R. Sociedad" in html
-    assert 'title="Tecnotron: 2-1, pendiente"' in html
-    assert 'title="Programa: 1-0, pendiente"' in html
+    assert "Pleno al 15 · goles exactos" in html
+    fila = _matrix_row(html, 15)
+    assert "Athletic" in fila and "R. Sociedad" in fila
+    assert 'aria-label="Pendiente: 2-1"' in fila
+    assert 'aria-label="Pendiente: 1-0"' in fila
 
 
 def test_d_sin_resultado_la_casilla_se_pinta_con_raya(portada_j17):
     _, _, html = portada_j17
-    fila1 = re.search(r'<tr class="cx-sv-row" data-id="1">.*?</tr>', html, re.S).group(0)
-    assert '<span class="cx-sv-result-val">—</span>' in fila1
-    assert "cx-sv-result is-pending" in fila1
-    # La casilla 9 si tiene resultado y lo pinta tal cual.
-    fila9 = re.search(r'<tr class="cx-sv-row" data-id="9">.*?</tr>', html, re.S).group(0)
-    assert '<span class="cx-sv-result-val">1-0</span>' in fila9
-    assert "cx-sv-result is-ft" in fila9
-    assert "nunca se inventa un marcador" in html
+    assert '<td class="qm-result"><b>—</b><small>Pendiente</small>' in _matrix_row(html, 1)
+    assert '<td class="qm-result"><b>1-0</b><small>Final</small>' in _matrix_row(html, 9)
 
 
 def test_el_fallback_frontend_no_pinta_marcador_stale():
@@ -721,16 +717,11 @@ def test_el_fallback_frontend_no_pinta_marcador_stale():
         "ranking_maestros": {},
         "simple_view": simple_view,
     }
-    html = _render_cover(state_data)
-    fila1 = re.search(r'<tr class="cx-sv-row" data-id="1">.*?</tr>', html, re.S).group(0)
-    assert '<span class="cx-sv-result-val">—</span>' in fila1
-    assert "cx-sv-result is-pending" in fila1
+    fila = _matrix_row(_render_cover(state_data), 1)
+    assert '<td class="qm-result"><b>—</b><small>Pendiente</small>' in fila
 
 
 def test_e_la_casilla_14_se_pinta_con_horario(portada_j17):
     _, _, html = portada_j17
-    fila14 = re.search(r'<tr class="cx-sv-row" data-id="14">.*?</tr>', html, re.S).group(0)
-    assert re.search(r'<span class="cx-sv-when">[^—]+19:00</span>', fila14)
-    # Las demas casillas si muestran dia y hora.
-    fila13 = re.search(r'<tr class="cx-sv-row" data-id="13">.*?</tr>', html, re.S).group(0)
-    assert re.search(r'<span class="cx-sv-when">[^—]+19:00</span>', fila13)
+    for id in (13, 14):
+        assert "19:00" in _matrix_row(html, id)

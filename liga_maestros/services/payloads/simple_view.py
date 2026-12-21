@@ -51,7 +51,11 @@ def _load_ticket_scrape(jornada):
     bote confirmado, no se muestra.
     """
     name = f"quiniela15_J{int(jornada)}_scrape.json"
-    for base_dir in (getattr(config, "SEED_DATA_DIR", ""), getattr(config, "DATA_DIR", ""), config.BASE_DIR):
+    for base_dir in (
+        getattr(config, "SEED_DATA_DIR", ""),
+        getattr(config, "DATA_DIR", ""),
+        config.BASE_DIR,
+    ):
         if not base_dir:
             continue
         path = os.path.join(base_dir, "data", name) if base_dir == config.BASE_DIR else os.path.join(base_dir, name)
@@ -151,10 +155,17 @@ def _real_reference(match, is_pleno):
 
 
 def _match_is_live(match):
-    return str(match.get("status") or "").upper() in ("LIVE", "IN PLAY", "HT", "HALF TIME BREAK", "EN JUEGO")
+    return is_live_scored_status(match.get("status"))
 
 
-def build_simple_view_payload(conn, jornada, partidos, participant_contract, max_jornada=None, current_user_id=None):
+def build_simple_view_payload(
+    conn,
+    jornada,
+    partidos,
+    participant_contract,
+    max_jornada=None,
+    current_user_id=None,
+):
     """Payload de la vista simple: columnas, filas, marcadores y totals de 14."""
     contract = participant_contract or {}
     names = contract.get("names") or {}
@@ -198,6 +209,7 @@ def build_simple_view_payload(conn, jornada, partidos, participant_contract, max
         is_pleno = partido_id == 15
         real = _real_reference(match, is_pleno)
         has_result = bool(real)
+        en_juego = _match_is_live(match)
         picks = {}
         for uid in column_ids:
             line = signs_by_column.get(uid) or []
@@ -208,12 +220,12 @@ def build_simple_view_payload(conn, jornada, partidos, participant_contract, max
             hit = None
             # Casilla sin linea (columna pendiente): no hay acierto ni fallo,
             # aunque el partido ya tenga resultado.
-            if has_result and signo != "-":
+            if has_result and not en_juego and signo != "-":
                 hit = bool(score_prediction(partido_id, signo, real))
             if not is_pleno and uid in totals:
                 # Solo cuenta quien tiene linea en esa casilla: una columna
                 # pendiente no acumula "jugados" ni aciertos a cero falsos.
-                if has_result and signo != "-":
+                if hit is not None:
                     totals[uid]["jugados"] += 1
                     if hit:
                         totals[uid]["aciertos"] += 1
@@ -240,7 +252,7 @@ def build_simple_view_payload(conn, jornada, partidos, participant_contract, max
                 "hora": "" if str(match.get("hora") or "").strip() in ("-", "—") else str(match.get("hora") or ""),
                 "cuando": _when_label(match),
                 "status": str(match.get("status") or "NS"),
-                "en_juego": _match_is_live(match),
+                "en_juego": en_juego,
                 "minuto": str(match.get("minuto_live") or match.get("minuto") or ""),
                 "is_pleno": is_pleno,
                 "has_result": has_result,
@@ -406,7 +418,11 @@ def add_competition_roster_columns(payload, competition_ranking, current_user_id
         payload.setdefault("totals", {})[uid] = {"aciertos": 0, "jugados": 0}
         payload.setdefault("pleno", {})[uid] = {"acierto": None}
         for row in payload.get("rows", []):
-            row.setdefault("picks", {})[uid] = {"signo": "-", "dobles": False, "hit": None}
+            row.setdefault("picks", {})[uid] = {
+                "signo": "-",
+                "dobles": False,
+                "hit": None,
+            }
 
     order = {uid: index for index, uid in enumerate(CURRENT_MASTER_COLUMNS)}
     payload["columns"] = sorted(

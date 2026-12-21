@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 UTILS = ROOT / "static" / "js" / "utils.js"
 STATE = ROOT / "static" / "js" / "state.js"
 COVER = ROOT / "static" / "js" / "pages" / "cover_page.js"
+MATRIX = ROOT / "static" / "js" / "pages" / "quiniela_matrix.js"
 
 HARNESS = r"""
 const fs = require("fs");
@@ -39,7 +40,7 @@ const sandbox = {
     window: { location: { search: "" } },
 };
 vm.createContext(sandbox);
-for (const path of [UTILS_PATH, STATE_PATH, COVER_PATH]) {
+for (const path of [UTILS_PATH, STATE_PATH, MATRIX_PATH, COVER_PATH]) {
     vm.runInContext(fs.readFileSync(path, "utf8"), sandbox, { filename: path });
 }
 vm.runInContext(`
@@ -51,7 +52,7 @@ vm.runInContext(`
             server_signs: Array(15).fill("-"),
             currentFilter: "ALL",
         });
-        globalThis.__lastCoverHtml = renderNewspaperCoverPageV3();
+        globalThis.__lastCoverHtml = renderNewspaperCoverPageV3() + kawaiiLiveAsideHtml();
     };
 `, sandbox);
 
@@ -216,9 +217,9 @@ CASES = r"""
         showsRacing: /racing/i.test(html),
         showsToulouse: /toulouse/i.test(html),
         showsLevante: /levante/i.test(html),
-        quinielaSlot: html.includes(">Casilla 3<"),
+        quinielaSlot: html.includes(">3</span>"),
         aside: html.includes("kk-live-aside"),
-        layout: html.includes("kk-page has-live"),
+        layout: html.includes("data-matrix-panel=\"live\""),
     };
 }
 
@@ -245,12 +246,12 @@ CASES = r"""
         live_matches: [proveedor],
         simple_view: { jornada: "17", columns: [], rows: [row], totals: {}, total_casillas: 14 },
     });
-    const fila = (html.match(/<tr class="cx-sv-row" data-id="2">[\s\S]*?<\/tr>/) || [""])[0];
+    const fila = (html.match(/<tr class="qm-row" data-id="2">[\s\S]*?<\/tr>/) || [""])[0];
     results.providerLiveOnQuinielaRow = {
-        resultCell: fila.includes("cx-sv-result is-live"),
+        resultCell: fila.includes("qm-result qm-result-live"),
         score: fila.includes("2-0"),
         minute: fila.includes("65"),
-        readableSlot: html.includes(">Casilla 2<"),
+        readableSlot: html.includes(">2</span>"),
     };
 }
 
@@ -287,15 +288,15 @@ CASES = r"""
         live_matches: [],
         simple_view: simpleView,
     });
-    const fila1 = (html.match(/<tr class="cx-sv-row" data-id="1">[\s\S]*?<\/tr>/) || [""])[0];
-    const fila2 = (html.match(/<tr class="cx-sv-row" data-id="2">[\s\S]*?<\/tr>/) || [""])[0];
+    const fila1 = (html.match(/<tr class="qm-row" data-id="1">[\s\S]*?<\/tr>/) || [""])[0];
+    const fila2 = (html.match(/<tr class="qm-row" data-id="2">[\s\S]*?<\/tr>/) || [""])[0];
     results.rowLive = {
         duplicateChip: fila1.includes("cx-sv-live"),
-        resultText: /cx-sv-result-val[^>]*>2-1 · 63&#039;<\/span>/.test(fila1),
-        resultLive: fila1.includes("cx-sv-result is-live"),
+        resultText: fila1.includes("2-1") && fila1.includes("63"),
+        resultLive: fila1.includes("qm-result qm-result-live"),
         staleDuplicateChip: fila2.includes("cx-sv-live"),
         staleScore: fila2.includes("1-0"),
-        stalePending: fila2.includes("cx-sv-result is-pending"),
+        stalePending: fila2.includes("<b>—</b>"),
     };
 }
 
@@ -321,12 +322,12 @@ CASES = r"""
         simple_view: { jornada: "3", columns: [], rows: [], totals: {}, total_casillas: 14 },
     });
     const aside = (html.match(/<aside class="kk-live-aside"[\s\S]*?<\/aside>/) || [""])[0];
-    const ticketRow = (html.match(/<tr class="cx-sv-row" data-id="1">[\s\S]*?<\/tr>/) || [""])[0];
+    const ticketRow = (html.match(/<tr class="qm-row" data-id="1">[\s\S]*?<\/tr>/) || [""])[0];
     results.finishedMatchLifecycle = {
         panelRemains: Boolean(aside),
         finishedFixtureGone: !/Levante|Atletico/i.test(aside),
         emptyStateVisible: aside.includes("SIN PARTIDOS EN JUEGO"),
-        scoreStaysOnTicket: ticketRow.includes("cx-sv-result is-ft") && ticketRow.includes("1-0"),
+        scoreStaysOnTicket: ticketRow.includes("qm-result") && ticketRow.includes("1-0"),
     };
 }
 
@@ -364,6 +365,7 @@ def _run_node() -> dict:
     script = (
         HARNESS.replace("UTILS_PATH", json.dumps(str(UTILS)))
         .replace("STATE_PATH", json.dumps(str(STATE)))
+        .replace("MATRIX_PATH", json.dumps(str(MATRIX)))
         .replace("COVER_PATH", json.dumps(str(COVER)))
         + CASES
     )
