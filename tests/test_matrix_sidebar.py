@@ -33,4 +33,3 @@ def test_directo_muestra_marcador_y_minuto_en_la_portada():
     assert "Athletic Club" in live.get_text(" ")
     assert "1-0" in live.get_text(" ")
     assert "45" in live.get_text(" ")
-
