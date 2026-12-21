@@ -226,7 +226,7 @@ function matrixLivePanelHtml() {
             '</strong><small class="qm-live-meta">' + escapeHtml(String(minute)) +
             (slot ? ' · Casilla ' + slot : '') + (competition ? ' · ' + escapeHtml(competition) : '') + '</small></li>';
     }).join("");
-    return '<details id="qm-live" class="qm-side-card qm-live-panel"' + (matches.length ? ' open' : '') + '>' +
+    return '<details id="qm-live" class="qm-side-card qm-live-panel" open>' +
         '<summary><span><i class="qm-live-dot' + (matches.length ? ' is-active' : '') + '" aria-hidden="true"></i>Directo</span>' +
         '<b>' + matches.length + ' en juego</b></summary>' +
         (matches.length ? '<ul class="qm-live-list">' + items + '</ul>' : '<p class="qm-side-empty">Sin partidos en juego.</p>') +
@@ -250,5 +250,6 @@ function matrixFocusLive() {
     panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
     panel.querySelector("summary")?.focus({ preventScroll: true });
 }
+
 
 
