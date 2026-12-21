@@ -187,15 +187,16 @@ function matrixStatusHtml(jornada, payload) {
     const ticket = payload?.boleto || {};
     const close = ticket.cierre;
     const ticketLabel = [ticket.nombre, ticket.concurso].filter(Boolean).map(escapeHtml).join(" · ");
-    return '<div class="qm-status"><div><h1>Resultados · Jornada ' + escapeHtml(jornada) +
+    const ticketInfo = [ticketLabel, close ? 'Cierre SELAE: ' + escapeHtml(matrixTicketDate(close)) +
+        (ticket.cierre_estimado ? ' (estimado)' : '') : ''].filter(Boolean).join(' · ');
+    return '<div class="qm-status"><div class="qm-heading"><h1>Resultados · Jornada ' + escapeHtml(jornada) +
         '</h1><p>' + final + ' definitivos · ' + live + ' en juego · ' + pending + ' pendientes' +
-        (ticketLabel ? ' · ' + ticketLabel : '') +
-        (close ? ' · Cierre SELAE: ' + escapeHtml(matrixTicketDate(close)) + (ticket.cierre_estimado ? ' (estimado)' : '') : '') +
+        (ticketInfo ? ' <span class="qm-ticket-meta"> · ' + ticketInfo + '</span>' : '') +
         '</p></div><div class="qm-tools"><button type="button" data-matrix-panel="rank">Clasificación</button>' +
-        '<button type="button" data-matrix-panel="live">Directo</button></div></div>' +
+        '<button type="button" data-matrix-panel="live">Directo</button></div>' +
         '<div class="qm-legend"><span><b class="qm-hit-text">✓</b>Acierto</span>' +
         '<span><b class="qm-miss-text">×</b>Fallo</span><span><b class="qm-live-text">●</b>En juego</span>' +
-        '<span>· Pendiente</span><span>— Sin pronóstico</span></div>';
+        '<span>· Pendiente</span><span>— Sin pronóstico</span></div></div>';
 }
 
 function matrixOpenPanel(kind, trigger) {
@@ -250,6 +251,7 @@ function matrixFocusLive() {
     panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
     panel.querySelector("summary")?.focus({ preventScroll: true });
 }
+
 
 
 

@@ -53,7 +53,7 @@ const VIEW_STYLES = {
 
 const VIEW_SCRIPTS = {
     ALL: [
-        ["view-matrix-script", versionedAsset("/static/js/pages/quiniela_matrix.js", "matrix-2")],
+        ["view-matrix-script", versionedAsset("/static/js/pages/quiniela_matrix.js", "matrix-3")],
         ["view-cover-script", versionedAsset("/static/js/pages/cover_page.js", "cover-page-101")],
         ["view-historial-script", versionedAsset("/static/js/pages/historial.js", "historial-3")],
         // El pleno de la columna «Tú» se elige con el mismo modal que usa el
@@ -249,6 +249,7 @@ function getAvailableLeagueOptions() {
         .sort((a, b) => a.localeCompare(b))
         .map(key => [key, `${key.replaceAll("_", " ")} (${counts[key]})`]);
 }
+
 
 
 
