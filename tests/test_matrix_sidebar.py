@@ -1,5 +1,4 @@
 from bs4 import BeautifulSoup
-
 from test_control_room_cover import competition_payload, cover_render
 
 
