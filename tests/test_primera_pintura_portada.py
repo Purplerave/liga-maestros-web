@@ -32,8 +32,10 @@ def test_el_html_pinta_un_esqueleto_antes_de_cualquier_script():
     template = TEMPLATE.read_text(encoding="utf-8")
     cuerpo = template[template.index('id="matches-body"') :]
     cuerpo = cuerpo[: cuerpo.index("</section>")]
-    assert "arena-skeleton" in cuerpo
-    assert "Cargando la quiniela" in cuerpo
+    assert "qm-start-layout" in cuerpo
+    assert "qm-start-card" in cuerpo
+    assert "Directo" in cuerpo
+    assert "Cargando resultados" in cuerpo
     # Accesible: el esqueleto es decorativo, el aviso va en una region status.
     assert 'role="status"' in cuerpo
     assert 'aria-hidden="true"' in cuerpo
