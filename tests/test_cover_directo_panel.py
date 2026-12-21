@@ -474,4 +474,3 @@ def test_un_directo_degradado_no_se_pinta_como_resultado_final():
     assert stale["aside"], "el panel de directo debe permanecer visible en estado vacío"
     assert stale["emptyState"], "sin directos debe indicarse el estado vacío"
     assert stale["noStaleScore"], "un STALE no puede pintarse como marcador definitivo"
-
