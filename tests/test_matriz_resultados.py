@@ -28,9 +28,7 @@ def test_directo_no_suma_hasta_el_resultado_final(monkeypatch):
 
 
 def test_sin_linea_no_cuenta_como_fallo(monkeypatch):
-    monkeypatch.setattr(
-        simple_view, "_prediction_signs_by_column", lambda *_: {"programa": ["-"] * 15}
-    )
+    monkeypatch.setattr(simple_view, "_prediction_signs_by_column", lambda *_: {"programa": ["-"] * 15})
     monkeypatch.setattr(simple_view, "_column_ids", lambda *_: ["programa"])
     monkeypatch.setattr(simple_view, "load_ticket_metadata", lambda *_: {})
     matches = [{"id": 1, "status": "FT", "goles_local": 1, "goles_visitante": 0}]
@@ -70,6 +68,4 @@ const html = context.matrixTableHtml({columns: [{id: 'a', name: 'A'}, {id: 'b', 
 for (const state of ['qm-hit', 'qm-miss', 'qm-live', 'qm-missing']) assert(html.includes(state));
 assert(html.includes('data-matrix-select="first"'));
 """
-    subprocess.run(
-        [node, "-e", harness, str(source)], check=True, capture_output=True, text=True
-    )
+    subprocess.run([node, "-e", harness, str(source)], check=True, capture_output=True, text=True)
