@@ -682,8 +682,8 @@ def test_b_las_casillas_pintan_aciertos_y_fallos_sin_dobles(portada_j17):
     for id in (9, 12):
         fila = _matrix_row(html, id)
         celda = re.search(r'<td class="qm-cell" data-matrix-column="tecnotron".*?</td>', fila, re.S)
-        assert celda and 'qm-miss' in celda.group(0)
-        assert '<b>2</b>' in celda.group(0)
+        assert celda and "qm-miss" in celda.group(0)
+        assert "<b>2</b>" in celda.group(0)
         assert 'aria-label="Fallo: 2,' in celda.group(0)
 
 
@@ -725,4 +725,3 @@ def test_e_la_casilla_14_se_pinta_con_horario(portada_j17):
     _, _, html = portada_j17
     for id in (13, 14):
         assert "19:00" in _matrix_row(html, id)
-
