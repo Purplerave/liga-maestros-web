@@ -130,7 +130,12 @@ def test_clasificacion_usa_puntuacion_jornadas_aciertos_y_movimiento_real():
     matrix = BeautifulSoup(cover_render(competition_payload())["html"], "html.parser")
     assert len(matrix.select(".qm-row:not(.qm-pleno)")) == 14
     assert len(matrix.select(".qm-pleno")) == 1
-    assert [el.select_one("span").get_text(strip=True) for el in matrix.select("th.qm-column")] == ["Alfa", "Beta", "Gamma", "Delta & Co"]
+    assert [el.select_one("span").get_text(strip=True) for el in matrix.select("th.qm-column")] == [
+        "Alfa",
+        "Beta",
+        "Gamma",
+        "Delta & Co",
+    ]
     assert matrix.select_one("[data-matrix-panel=rank]")
     assert soup.select_one(".lm-live-fold").has_attr("open")
     assert "SIN PARTIDOS EN JUEGO" in soup.select_one(".kk-live-aside").get_text(" ")
@@ -445,4 +450,3 @@ vm.runInContext(source.slice(start, end), sandbox);
         "storedAfterNew": 20,
         "calls": 4,
     }
-
