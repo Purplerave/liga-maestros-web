@@ -79,6 +79,26 @@
       "0-M"
     ]
   },
+  "sonia": {
+    "nombre": "Sonia",
+    "signos": [
+      "2",
+      "1",
+      "1",
+      "1",
+      "2",
+      "2",
+      "2",
+      "2",
+      "1",
+      "1",
+      "X",
+      "X",
+      "1",
+      "2",
+      "0-M"
+    ]
+  },
   "gemini": {
     "nombre": "Gemini",
     "signos": [
@@ -100,7 +120,7 @@
     ]
   },
   "created_at": "2027-01-01",
-  "fuente": "Boleto de la Jornada 33 SELAE (interna J32, 2-4/01/2027) facilitado por Pablo el 1/01/2027. Cinco columnas simples (Pablo, Programa, Tecnotron, Grok y Gemini) con pleno propio literal. La columna de Gemini es la version Helium pasada por Pablo el 1/01/2027, que sustituye a la de Gemini web. Falta la linea de Sonia, que llega la noche del 1/01 y se anadira despues: no hay fila para ella, su columna no se muestra hasta que tenga linea.",
+  "fuente": "Boleto de la Jornada 33 SELAE (interna J32, 2-4/01/2027) facilitado por Pablo el 1/01/2027. Seis columnas simples (Pablo, Programa, Tecnotron, Grok, Sonia y Gemini) con pleno propio literal. La columna de Gemini es la version Helium pasada por Pablo el 1/01/2027, que sustituye a la de Gemini web. La linea de Sonia la paso Pablo la noche del 1/01/2027 en captura de la web de Loterias, con los signos marcados; el boleto se valida/sella despues.",
   "jornada": 32,
   "temporada": "2026-2027"
 }
