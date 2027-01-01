@@ -107,7 +107,21 @@ def test_fixture_j32_esta_versionado_y_completo():
     assert predicciones["mrpurple"]["signos"][14] == "0-M"
     assert predicciones["tecnotron"]["signos"][14] == "0-2"
     assert predicciones["gemini"]["signos"] == [
-        "2", "2", "1", "1", "1", "2", "2", "1", "1", "1", "1", "1", "1", "2", "0-M",
+        "2",
+        "2",
+        "1",
+        "1",
+        "1",
+        "2",
+        "2",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "1",
+        "2",
+        "0-M",
     ]
 
     source = (ROOT / "liga_maestros" / "db" / "migrations.py").read_text(encoding="utf-8")
