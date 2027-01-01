@@ -12,9 +12,9 @@ from liga_maestros.services.payloads.simple_view import (
 from liga_maestros.services.teams import build_participant_contract
 
 ROOT = Path(__file__).resolve().parents[1]
-# Sonia aun no tiene linea: _column_ids solo muestra columnas con linea
-# (salvo Programa), asi que su columna no aparece hasta que la mande.
-COLUMNS = ["mrpurple", "programa", "tecnotron", "grok", "gemini"]
+# Seis columnas con linea; el orden de la vista es CURRENT_MASTER_COLUMNS
+# (Sonia segunda, tras Pablo).
+COLUMNS = ["mrpurple", "sonia", "programa", "tecnotron", "grok", "gemini"]
 
 
 def _conn():
@@ -31,8 +31,8 @@ def test_jornada_32_importa_selae_33_y_promociona_la_activa():
     migrations.ensure_jornada_32(conn)
 
     assert conn.execute("SELECT COUNT(*) FROM resultados WHERE jornada = 32").fetchone()[0] == 15
-    # Cinco columnas (falta Sonia): 5 x 15 signos.
-    assert conn.execute("SELECT COUNT(*) FROM predicciones WHERE jornada = 32").fetchone()[0] == 75
+    # Seis columnas: 6 x 15 signos.
+    assert conn.execute("SELECT COUNT(*) FROM predicciones WHERE jornada = 32").fetchone()[0] == 90
     # La J30 (19-21/12) ya cerro; la J32 (2-4/01) toma el relevo. La J31
     # interna (SELAE 32, boleto ingles) no se publica: queda el hueco.
     assert resolve_active_jornada(conn) == 32
@@ -46,7 +46,7 @@ def test_jornada_32_importa_selae_33_y_promociona_la_activa():
     assert tuple(last) == ("Espanyol", "Barcelona")
 
 
-def test_vista_j32_muestra_cinco_lineas_y_sonia_pendiente():
+def test_vista_j32_muestra_seis_lineas_con_sonia():
     conn = _conn()
     migrations.ensure_jornada_30(conn)
     migrations.ensure_jornada_32(conn)
@@ -61,20 +61,20 @@ def test_vista_j32_muestra_cinco_lineas_y_sonia_pendiente():
 
     assert load_ticket_metadata(32)["nombre"] == "SELAE 33"
     assert [column["id"] for column in payload["columns"]] == COLUMNS
-    # Sonia aun no ha mandado su linea: sin placeholder, su columna
-    # simplemente no se muestra todavia.
-    assert "sonia" not in [column["id"] for column in payload["columns"]]
     assert all(column["sin_linea"] is False for column in payload["columns"])
     assert len(payload["rows"]) == 15
-    # Casilla 8, derbi Celta-Deportivo: Pablo lleva el 2, Tecnotron la X y
-    # Programa, Grok y Gemini el 1.
+    # Casilla 8, derbi Celta-Deportivo: Pablo y Sonia llevan el 2,
+    # Tecnotron la X y Programa, Grok y Gemini el 1.
     assert payload["rows"][7]["picks"]["mrpurple"]["signo"] == "2"
+    assert payload["rows"][7]["picks"]["sonia"]["signo"] == "2"
     assert payload["rows"][7]["picks"]["tecnotron"]["signo"] == "X"
     assert payload["rows"][7]["picks"]["programa"]["signo"] == "1"
     assert payload["rows"][7]["picks"]["grok"]["signo"] == "1"
     assert payload["rows"][7]["picks"]["gemini"]["signo"] == "1"
-    # Pleno al 15: Pablo, Programa, Grok y Gemini (Helium) 0-M; Tecnotron 0-2.
+    # Pleno al 15: Pablo, Sonia, Programa, Grok y Gemini (Helium) 0-M;
+    # Tecnotron 0-2.
     assert payload["rows"][14]["picks"]["mrpurple"]["signo"] == "0-M"
+    assert payload["rows"][14]["picks"]["sonia"]["signo"] == "0-M"
     assert payload["rows"][14]["picks"]["programa"]["signo"] == "0-M"
     assert payload["rows"][14]["picks"]["tecnotron"]["signo"] == "0-2"
     assert payload["rows"][14]["picks"]["grok"]["signo"] == "0-M"
@@ -99,13 +99,31 @@ def test_fixture_j32_esta_versionado_y_completo():
 
     assert predicciones["jornada"] == 32
     lineas = [k for k, v in predicciones.items() if isinstance(v, dict) and "signos" in v]
-    # Sin Sonia todavia: cinco lineas, ninguna inventada para ella.
-    assert sorted(lineas) == sorted(["gemini", "grok", "mrpurple", "programa", "tecnotron"])
+    assert sorted(lineas) == sorted(["gemini", "grok", "mrpurple", "programa", "sonia", "tecnotron"])
     for linea in lineas:
         assert len(predicciones[linea]["signos"]) == 15
     assert predicciones["mrpurple"]["signos"][7] == "2"
     assert predicciones["mrpurple"]["signos"][14] == "0-M"
     assert predicciones["tecnotron"]["signos"][14] == "0-2"
+    # Linea de Sonia literal de la captura que paso Pablo la noche del
+    # 1/01/2027: 2-1-1-1-2-2-2-2-1-1-X-X-1-2, pleno 0-M.
+    assert predicciones["sonia"]["signos"] == [
+        "2",
+        "1",
+        "1",
+        "1",
+        "2",
+        "2",
+        "2",
+        "2",
+        "1",
+        "1",
+        "X",
+        "X",
+        "1",
+        "2",
+        "0-M",
+    ]
     assert predicciones["gemini"]["signos"] == [
         "2",
         "2",

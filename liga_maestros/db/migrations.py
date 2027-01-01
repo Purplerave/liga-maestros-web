@@ -978,12 +978,13 @@ def ensure_jornada_32(conn):
     de Segunda (10-14) y el pleno al 15 Espanyol-Barcelona (sabado 2). Se
     alimenta del fixture versionado data/quiniela15_J32_scrape.json +
     data/horarios_J32.json y de las lineas de Pablo, Programa, Tecnotron,
-    Grok y Gemini en data/predicciones_J32.json. Falta la linea de Sonia,
-    que llega la noche del 1/01 y se anadira despues: no hay fila para
-    ella, su columna no se muestra hasta que tenga linea. La columna de
+    Grok, Sonia y Gemini en data/predicciones_J32.json. La linea de Sonia
+    la paso Pablo la noche del 1/01/2027 en captura de la web de
+    Loterias, con los signos marcados (2-1-1-1-2-2-2-2-1-1-X-X-1-2 y
+    pleno 0-M); el boleto se valida/sella despues. La columna de
     Gemini es la version Helium pasada por Pablo el 1/01/2027, que
     sustituye a la de Gemini web. Plenos propios: 0-M (Pablo, Programa,
-    Grok y Gemini) y 0-2 (Tecnotron). La J32 interna es la
+    Grok, Sonia y Gemini) y 0-2 (Tecnotron). La J32 interna es la
     SELAE 33: la numeracion interna va una por detras de SELAE desde la
     Copa, y la J31 interna (SELAE 32, boleto ingles de Navidad) no se
     publica en la web ni se toca, como la J25 de Copa.
