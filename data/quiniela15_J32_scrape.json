@@ -1,0 +1,199 @@
+{
+  "jornada": 32,
+  "temporada": "2026-2027",
+  "cierre": "2027-01-02T13:00:00",
+  "fuente": "Boleto SELAE 33 (2-4/01/2027) facilitado por Pablo el 1/01/2027; correspondencia interna de la Liga de Maestros J32 (SELAE 33). La J31 interna (SELAE 32, boleto ingles de Navidad) no se publica en la web y no se toca, como la Copa. Cierre: fuentes secundarias entre las 13:00 y las 14:00 del sabado 2/01, asi que se anota el limite seguro de las 13:00. Bote de 1.100.000 EUR verificado en SELAE el 31/12/2026.",
+  "boleto": {
+    "nombre": "SELAE 33",
+    "selae": 33,
+    "jornada": 32,
+    "temporada": "2627",
+    "cierre": "2027-01-02T13:00:00",
+    "bote_eur": 1100000.0
+  },
+  "horarios": {
+    "1": {
+      "fecha": "2027-01-02",
+      "hora": "14:00"
+    },
+    "2": {
+      "fecha": "2027-01-02",
+      "hora": "16:15"
+    },
+    "3": {
+      "fecha": "2027-01-02",
+      "hora": "18:30"
+    },
+    "4": {
+      "fecha": "2027-01-03",
+      "hora": "14:00"
+    },
+    "5": {
+      "fecha": "2027-01-03",
+      "hora": "16:15"
+    },
+    "6": {
+      "fecha": "2027-01-03",
+      "hora": "18:30"
+    },
+    "7": {
+      "fecha": "2027-01-03",
+      "hora": "18:30"
+    },
+    "8": {
+      "fecha": "2027-01-03",
+      "hora": "21:00"
+    },
+    "9": {
+      "fecha": "2027-01-04",
+      "hora": "21:00"
+    },
+    "10": {
+      "fecha": "2027-01-02",
+      "hora": "16:15"
+    },
+    "11": {
+      "fecha": "2027-01-02",
+      "hora": "18:30"
+    },
+    "12": {
+      "fecha": "2027-01-02",
+      "hora": "21:00"
+    },
+    "13": {
+      "fecha": "2027-01-03",
+      "hora": "18:30"
+    },
+    "14": {
+      "fecha": "2027-01-03",
+      "hora": "18:30"
+    },
+    "15": {
+      "fecha": "2027-01-02",
+      "hora": "21:00"
+    }
+  },
+  "partidos": [
+    {
+      "num": 1,
+      "local": "Rayo Vallecano",
+      "visitante": "Atlético de Madrid",
+      "fecha": "2027-01-02",
+      "hora": "14:00",
+      "division": "primera"
+    },
+    {
+      "num": 2,
+      "local": "Levante",
+      "visitante": "Valencia",
+      "fecha": "2027-01-02",
+      "hora": "16:15",
+      "division": "primera"
+    },
+    {
+      "num": 3,
+      "local": "Real Sociedad",
+      "visitante": "Osasuna",
+      "fecha": "2027-01-02",
+      "hora": "18:30",
+      "division": "primera"
+    },
+    {
+      "num": 4,
+      "local": "Villarreal",
+      "visitante": "Sevilla",
+      "fecha": "2027-01-03",
+      "hora": "14:00",
+      "division": "primera"
+    },
+    {
+      "num": 5,
+      "local": "Real Madrid",
+      "visitante": "Getafe",
+      "fecha": "2027-01-03",
+      "hora": "16:15",
+      "division": "primera"
+    },
+    {
+      "num": 6,
+      "local": "Málaga",
+      "visitante": "Elche",
+      "fecha": "2027-01-03",
+      "hora": "18:30",
+      "division": "primera"
+    },
+    {
+      "num": 7,
+      "local": "Racing Santander",
+      "visitante": "Athletic Club",
+      "fecha": "2027-01-03",
+      "hora": "18:30",
+      "division": "primera"
+    },
+    {
+      "num": 8,
+      "local": "Celta",
+      "visitante": "Deportivo",
+      "fecha": "2027-01-03",
+      "hora": "21:00",
+      "division": "primera"
+    },
+    {
+      "num": 9,
+      "local": "Betis",
+      "visitante": "Alavés",
+      "fecha": "2027-01-04",
+      "hora": "21:00",
+      "division": "primera"
+    },
+    {
+      "num": 10,
+      "local": "Girona",
+      "visitante": "Sabadell",
+      "fecha": "2027-01-02",
+      "hora": "16:15",
+      "division": "segunda"
+    },
+    {
+      "num": 11,
+      "local": "Real Valladolid",
+      "visitante": "Burgos",
+      "fecha": "2027-01-02",
+      "hora": "18:30",
+      "division": "segunda"
+    },
+    {
+      "num": 12,
+      "local": "Granada",
+      "visitante": "Almería",
+      "fecha": "2027-01-02",
+      "hora": "21:00",
+      "division": "segunda"
+    },
+    {
+      "num": 13,
+      "local": "Las Palmas",
+      "visitante": "Tenerife",
+      "fecha": "2027-01-03",
+      "hora": "18:30",
+      "division": "segunda"
+    },
+    {
+      "num": 14,
+      "local": "Real Oviedo",
+      "visitante": "Castellón",
+      "fecha": "2027-01-03",
+      "hora": "18:30",
+      "division": "segunda"
+    },
+    {
+      "num": 15,
+      "local": "Espanyol",
+      "visitante": "Barcelona",
+      "fecha": "2027-01-02",
+      "hora": "21:00",
+      "division": "primera",
+      "pleno_al_15": true
+    }
+  ]
+}

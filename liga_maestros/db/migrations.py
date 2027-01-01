@@ -971,6 +971,30 @@ def ensure_jornada_30(conn):
     return updated + imported
 
 
+def ensure_jornada_32(conn):
+    """Publica la J32 interna con el boleto SELAE 33 (2-4/01/2027).
+
+    Fin de semana de liga: nueve partidos de Primera (casillas 1-9), cinco
+    de Segunda (10-14) y el pleno al 15 Espanyol-Barcelona (sabado 2). Se
+    alimenta del fixture versionado data/quiniela15_J32_scrape.json +
+    data/horarios_J32.json y de las lineas de Pablo, Programa, Tecnotron,
+    Grok y Gemini en data/predicciones_J32.json. Falta la linea de Sonia,
+    que llega la noche del 1/01 y se anadira despues: no hay fila para
+    ella, su columna no se muestra hasta que tenga linea. La columna de
+    Gemini es la version Helium pasada por Pablo el 1/01/2027, que
+    sustituye a la de Gemini web. Plenos propios: 0-M (Pablo, Programa,
+    Grok y Gemini) y 0-2 (Tecnotron). La J32 interna es la
+    SELAE 33: la numeracion interna va una por detras de SELAE desde la
+    Copa, y la J31 interna (SELAE 32, boleto ingles de Navidad) no se
+    publica en la web ni se toca, como la J25 de Copa.
+    """
+    updated = ensure_jornada_completa(conn, 32)
+    imported = _import_compact_prediction_tickets(conn, 32)
+    if updated or imported:
+        conn.commit()
+    return updated + imported
+
+
 def ensure_jornada_75(conn):
     ensure_jornada_completa(conn, 75, force=True)
     _import_jornada_resultados(conn, 75)
@@ -1137,6 +1161,7 @@ def run_startup_migrations():
             ensure_jornada_26(conn)
             ensure_jornada_29(conn)
             ensure_jornada_30(conn)
+            ensure_jornada_32(conn)
             ensure_votos_pena_table(conn)
             # Red de seguridad: aplica los resultados oficiales de TODAS las
             # jornadas que tengan fichero (incluidas futuras J12+). Es
