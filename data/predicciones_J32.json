@@ -83,24 +83,24 @@
     "nombre": "Gemini",
     "signos": [
       "2",
+      "2",
+      "1",
+      "1",
+      "1",
+      "2",
+      "2",
       "1",
       "1",
       "1",
       "1",
       "1",
-      "X",
       "1",
-      "1",
-      "1",
-      "1",
-      "1",
-      "1",
-      "1",
-      "0-2"
+      "2",
+      "0-M"
     ]
   },
   "created_at": "2027-01-01",
-  "fuente": "Boleto de la Jornada 33 SELAE (interna J32, 2-4/01/2027) facilitado por Pablo el 1/01/2027. Cinco columnas simples (Pablo, Programa, Tecnotron, Grok y Gemini) con pleno propio literal. Falta la linea de Sonia, que llega la noche del 1/01 y se anadira despues: no hay fila para ella, su columna se muestra pendiente.",
+  "fuente": "Boleto de la Jornada 33 SELAE (interna J32, 2-4/01/2027) facilitado por Pablo el 1/01/2027. Cinco columnas simples (Pablo, Programa, Tecnotron, Grok y Gemini) con pleno propio literal. La columna de Gemini es la version Helium pasada por Pablo el 1/01/2027, que sustituye a la de Gemini web. Falta la linea de Sonia, que llega la noche del 1/01 y se anadira despues: no hay fila para ella, su columna no se muestra hasta que tenga linea.",
   "jornada": 32,
   "temporada": "2026-2027"
 }

@@ -12,7 +12,9 @@ from liga_maestros.services.payloads.simple_view import (
 from liga_maestros.services.teams import build_participant_contract
 
 ROOT = Path(__file__).resolve().parents[1]
-COLUMNS = ["mrpurple", "sonia", "programa", "tecnotron", "grok", "gemini"]
+# Sonia aun no tiene linea: _column_ids solo muestra columnas con linea
+# (salvo Programa), asi que su columna no aparece hasta que la mande.
+COLUMNS = ["mrpurple", "programa", "tecnotron", "grok", "gemini"]
 
 
 def _conn():
@@ -59,16 +61,10 @@ def test_vista_j32_muestra_cinco_lineas_y_sonia_pendiente():
 
     assert load_ticket_metadata(32)["nombre"] == "SELAE 33"
     assert [column["id"] for column in payload["columns"]] == COLUMNS
-    sin_linea = {column["id"]: column["sin_linea"] for column in payload["columns"]}
-    # Sonia aun no ha mandado su linea: pendiente, sin placeholder.
-    assert sin_linea == {
-        "mrpurple": False,
-        "sonia": True,
-        "programa": False,
-        "tecnotron": False,
-        "grok": False,
-        "gemini": False,
-    }
+    # Sonia aun no ha mandado su linea: sin placeholder, su columna
+    # simplemente no se muestra todavia.
+    assert "sonia" not in [column["id"] for column in payload["columns"]]
+    assert all(column["sin_linea"] is False for column in payload["columns"])
     assert len(payload["rows"]) == 15
     # Casilla 8, derbi Celta-Deportivo: Pablo lleva el 2, Tecnotron la X y
     # Programa, Grok y Gemini el 1.
@@ -77,12 +73,12 @@ def test_vista_j32_muestra_cinco_lineas_y_sonia_pendiente():
     assert payload["rows"][7]["picks"]["programa"]["signo"] == "1"
     assert payload["rows"][7]["picks"]["grok"]["signo"] == "1"
     assert payload["rows"][7]["picks"]["gemini"]["signo"] == "1"
-    # Pleno al 15: Pablo, Programa y Grok 0-M; Tecnotron y Gemini 0-2.
+    # Pleno al 15: Pablo, Programa, Grok y Gemini (Helium) 0-M; Tecnotron 0-2.
     assert payload["rows"][14]["picks"]["mrpurple"]["signo"] == "0-M"
     assert payload["rows"][14]["picks"]["programa"]["signo"] == "0-M"
     assert payload["rows"][14]["picks"]["tecnotron"]["signo"] == "0-2"
     assert payload["rows"][14]["picks"]["grok"]["signo"] == "0-M"
-    assert payload["rows"][14]["picks"]["gemini"]["signo"] == "0-2"
+    assert payload["rows"][14]["picks"]["gemini"]["signo"] == "0-M"
 
 
 def test_fixture_j32_esta_versionado_y_completo():
@@ -110,7 +106,9 @@ def test_fixture_j32_esta_versionado_y_completo():
     assert predicciones["mrpurple"]["signos"][7] == "2"
     assert predicciones["mrpurple"]["signos"][14] == "0-M"
     assert predicciones["tecnotron"]["signos"][14] == "0-2"
-    assert predicciones["gemini"]["signos"][14] == "0-2"
+    assert predicciones["gemini"]["signos"] == [
+        "2", "2", "1", "1", "1", "2", "2", "1", "1", "1", "1", "1", "1", "2", "0-M",
+    ]
 
     source = (ROOT / "liga_maestros" / "db" / "migrations.py").read_text(encoding="utf-8")
     startup = source[source.index("def run_startup_migrations") :]

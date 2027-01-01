@@ -980,8 +980,10 @@ def ensure_jornada_32(conn):
     data/horarios_J32.json y de las lineas de Pablo, Programa, Tecnotron,
     Grok y Gemini en data/predicciones_J32.json. Falta la linea de Sonia,
     que llega la noche del 1/01 y se anadira despues: no hay fila para
-    ella, su columna se muestra pendiente. Plenos propios: 0-M (Pablo,
-    Programa y Grok) y 0-2 (Tecnotron y Gemini). La J32 interna es la
+    ella, su columna no se muestra hasta que tenga linea. La columna de
+    Gemini es la version Helium pasada por Pablo el 1/01/2027, que
+    sustituye a la de Gemini web. Plenos propios: 0-M (Pablo, Programa,
+    Grok y Gemini) y 0-2 (Tecnotron). La J32 interna es la
     SELAE 33: la numeracion interna va una por detras de SELAE desde la
     Copa, y la J31 interna (SELAE 32, boleto ingles de Navidad) no se
     publica en la web ni se toca, como la J25 de Copa.
