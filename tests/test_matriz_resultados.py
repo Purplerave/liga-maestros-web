@@ -66,6 +66,8 @@ const t = context.matrixTotals(rows, 'a');
 assert.equal(t.hit, 1); assert.equal(t.miss, 1); assert.equal(t.live, 1); assert.equal(t.missing, 1);
 const html = context.matrixTableHtml({columns: [{id: 'a', name: 'A'}, {id: 'b', name: 'B'}], rows});
 for (const state of ['qm-hit', 'qm-miss', 'qm-live', 'qm-missing']) assert(html.includes(state));
+assert(html.includes('class="qm-when"'));
+assert(html.includes('sábado'));
 assert(html.includes('data-matrix-select="first"'));
 """
     subprocess.run([node, "-e", harness, str(source)], check=True, capture_output=True, text=True)

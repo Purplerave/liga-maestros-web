@@ -181,8 +181,9 @@ body.quiniela-focus .topbar-logo-badge { background: var(--bg-subtle); }
   min-height: 0; padding: 0; border: 0; background: transparent; color: var(--ink);
 }
 .qm-index { color: var(--muted); font: 600 .7rem var(--font-data); min-width: 21px; }
-.qm-teams b, .qm-teams small { display: block; }
+.qm-teams b, .qm-teams small, .qm-teams .qm-when { display: block; }
 .qm-teams b { font-size: .83rem; line-height: 1.2; }
+.qm-teams .qm-when { margin-top: 2px; font-size: .78rem; font-weight: 650; color: var(--ink); }
 .qm-result b { font-size: 1.03rem; color: var(--ink); }
 .qm-result-live b, .qm-result-live small { color: var(--qm-live); }
 .qm-pick { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 36px; min-height: 24px; padding: 2px 5px; border-radius: 6px; font-size: .82rem; }

@@ -89,8 +89,8 @@ function matrixTableHtml(payload) {
         return '<tr class="qm-row' + (row.is_pleno ? " qm-pleno" : "") + '" data-id="' + escapeHtml(row.id) + '">' +
             '<th scope="row" class="qm-match"><button type="button" data-matrix-detail="' + escapeHtml(row.id) + '">' +
             '<span class="qm-index">' + (row.is_pleno ? "P15" : escapeHtml(row.id)) + '</span><span class="qm-teams"><b>' +
-            escapeHtml(row.local) + ' – ' + escapeHtml(row.visitante) + '</b><small>' +
-            escapeHtml(simpleViewWhenText(row)) + '</small></span></button></th>' +
+            escapeHtml(row.local) + ' – ' + escapeHtml(row.visitante) + '</b><span class="qm-when">' +
+            escapeHtml(simpleViewWhenText(row)) + '</span></span></button></th>' +
             '<td class="qm-result' + (live ? " qm-result-live" : "") + '"><b>' +
             escapeHtml(row.has_result ? row.resultado || "—" : "—") + '</b><small>' +
             (live ? escapeHtml(row.minuto ? row.minuto + " · En juego" : "En juego") : row.has_result ? "Final" : "Pendiente") +
