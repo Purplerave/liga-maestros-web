@@ -71,6 +71,20 @@ function matrixControlsHtml(columns, selected) {
         (quinielaMatrixView.mode === "all" ? "Ver dos" : "Ver todos") + '</button></div>';
 }
 
+/* Fecha y hora junto a cada partido, en corto («sáb 02/01 14:00») para que
+   quepa en la fila compacta de pantallas anchas; el texto entero va en el
+   title y en el detalle del partido. Sin horario verificado, raya. */
+function matrixWhenText(row) {
+    const dias = {
+        lunes: "lun", martes: "mar", miércoles: "mié", miercoles: "mié",
+        jueves: "jue", viernes: "vie", sábado: "sáb", sabado: "sáb", domingo: "dom",
+    };
+    return String(simpleViewWhenText(row) || "").replace(
+        /^(lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo)\b/,
+        dia => dias[dia] || dia,
+    );
+}
+
 function matrixTableHtml(payload) {
     const columns = matrixColumns(payload);
     const rows = simpleViewRows(payload);
@@ -89,8 +103,9 @@ function matrixTableHtml(payload) {
         return '<tr class="qm-row' + (row.is_pleno ? " qm-pleno" : "") + '" data-id="' + escapeHtml(row.id) + '">' +
             '<th scope="row" class="qm-match"><button type="button" data-matrix-detail="' + escapeHtml(row.id) + '">' +
             '<span class="qm-index">' + (row.is_pleno ? "P15" : escapeHtml(row.id)) + '</span><span class="qm-teams"><b>' +
-            escapeHtml(row.local) + ' – ' + escapeHtml(row.visitante) + '</b><small>' +
-            escapeHtml(simpleViewWhenText(row)) + '</small></span></button></th>' +
+            escapeHtml(row.local) + ' – ' + escapeHtml(row.visitante) + '</b>' +
+            '<small class="qm-when" title="' + escapeHtml(simpleViewWhenText(row)) + '">' +
+            escapeHtml(matrixWhenText(row)) + '</small></span></button></th>' +
             '<td class="qm-result' + (live ? " qm-result-live" : "") + '"><b>' +
             escapeHtml(row.has_result ? row.resultado || "—" : "—") + '</b><small>' +
             (live ? escapeHtml(row.minuto ? row.minuto + " · En juego" : "En juego") : row.has_result ? "Final" : "Pendiente") +

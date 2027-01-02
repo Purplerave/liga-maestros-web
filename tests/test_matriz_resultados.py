@@ -52,7 +52,7 @@ def test_estados_y_totales_de_la_matriz_en_el_navegador():
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 const context = {document: {addEventListener() {}}, escapeHtml: s => String(s),
   simpleViewColumns: p => p.columns, simpleViewRows: p => p.rows,
-  simpleViewWhenText: () => 'sábado', simpleViewResultText: r => r.resultado || '—',
+  simpleViewWhenText: () => 'sábado 02/01 14:00', simpleViewResultText: r => r.resultado || '—',
   kawaiiPuedeEditarLinea: () => false};
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context);
@@ -67,5 +67,20 @@ assert.equal(t.hit, 1); assert.equal(t.miss, 1); assert.equal(t.live, 1); assert
 const html = context.matrixTableHtml({columns: [{id: 'a', name: 'A'}, {id: 'b', name: 'B'}], rows});
 for (const state of ['qm-hit', 'qm-miss', 'qm-live', 'qm-missing']) assert(html.includes(state));
 assert(html.includes('data-matrix-select="first"'));
+// La hora va junto a cada partido, en corto, con el texto entero en el title.
+assert(html.includes('class="qm-when" title="sábado 02/01 14:00">sáb 02/01 14:00<'));
 """
     subprocess.run([node, "-e", harness, str(source)], check=True, capture_output=True, text=True)
+
+
+def test_la_hora_no_se_oculta_en_la_fila_compacta():
+    """En pantallas anchas la matriz compacta escondia la fecha/hora.
+
+    Pablo no veia a que hora era cada partido en la portada: la regla que
+    ocultaba el <small> de los equipos no debe volver.
+    """
+    from pathlib import Path
+
+    css = (Path(__file__).resolve().parents[1] / "static/css/components.css").read_text(encoding="utf-8")
+    assert ".qm-teams small, .qm-page .qm-result" not in css
+    assert ".qm-page .qm-teams small.qm-when" in css
